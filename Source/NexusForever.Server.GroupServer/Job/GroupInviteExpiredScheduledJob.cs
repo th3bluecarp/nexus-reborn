@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Group;
 using NexusForever.Database.Group.Model;
 using NexusForever.Database.Group.Repository;
@@ -14,33 +16,39 @@ namespace NexusForever.Server.GroupServer.Job
         private readonly IServiceProvider _serviceProvider;
         private readonly GroupRepository _repository;
         private readonly GroupContext _context;
+        private readonly ILogger<GroupInviteExpiredScheduledJob> _log;
 
         public GroupInviteExpiredScheduledJob(
             IServiceProvider serviceProvider,
             GroupRepository repository,
-            GroupContext context)
+            GroupContext context,
+            ILogger<GroupInviteExpiredScheduledJob> log)
         {
             _serviceProvider = serviceProvider;
             _repository      = repository;
             _context         = context;
+            _log             = log;
         }
 
         #endregion
 
         public async Task Execute(IJobExecutionContext context)
         {
-            while (!context.CancellationToken.IsCancellationRequested)
+            await BackgroundDatabaseFailureThrottle.RunAsync("group expired-invite poll", async () =>
             {
-                GroupModel model = await _repository.GetNextGroupWithExpiredInvite();
-                if (model == null)
-                    break;
+                while (!context.CancellationToken.IsCancellationRequested)
+                {
+                    GroupModel model = await _repository.GetNextGroupWithExpiredInvite();
+                    if (model == null)
+                        break;
 
-                var group = _serviceProvider.GetRequiredService<Group.Group>();
-                group.Initialise(model);
-                await group.InvitesExpireAsync();
+                    var group = _serviceProvider.GetRequiredService<Group.Group>();
+                    group.Initialise(model);
+                    await group.InvitesExpireAsync();
 
-                await _context.SaveChangesAsync();
-            }
+                    await _context.SaveChangesAsync();
+                }
+            }, warning => _log.LogWarning("{Warning}", warning));
         }
     }
 }

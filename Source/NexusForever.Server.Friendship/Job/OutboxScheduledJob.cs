@@ -1,4 +1,6 @@
 ﻿using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Friendship;
 using NexusForever.Database.Friendship.Model;
 using NexusForever.Database.Friendship.Repository;
@@ -15,38 +17,44 @@ namespace NexusForever.Server.Friendship.Job
         private readonly IInternalMessagePublisher _messagePublisher;
         private readonly InternalMessageRepository _repository;
         private readonly FriendshipContext _context;
+        private readonly ILogger<OutboxScheduledJob> _log;
 
         public OutboxScheduledJob(
             IInternalMessagePublisher messagePublisher,
             InternalMessageRepository repository,
-            FriendshipContext context)
+            FriendshipContext context,
+            ILogger<OutboxScheduledJob> log)
         {
             _messagePublisher = messagePublisher;
             _repository       = repository;
             _context          = context;
+            _log              = log;
         }
 
         #endregion
 
         public async Task Execute(IJobExecutionContext context)
         {
-            while (!context.CancellationToken.IsCancellationRequested)
+            await BackgroundDatabaseFailureThrottle.RunAsync("friendship outbox poll", async () =>
             {
-                InternalMessageModel message = await _repository.GetNextMessageAsync();
-                if (message == null)
-                    break;
+                while (!context.CancellationToken.IsCancellationRequested)
+                {
+                    InternalMessageModel message = await _repository.GetNextMessageAsync();
+                    if (message == null)
+                        break;
 
-                var type = Type.GetType(message.Type);
-                if (type == null)
-                    continue;
+                    var type = Type.GetType(message.Type);
+                    if (type == null)
+                        continue;
 
-                object payload = JsonSerializer.Deserialize(message.Payload, type);
-                await _messagePublisher.PublishAsync(payload);
+                    object payload = JsonSerializer.Deserialize(message.Payload, type);
+                    await _messagePublisher.PublishAsync(payload);
 
-                message.ProcessedAt = DateTime.UtcNow;
+                    message.ProcessedAt = DateTime.UtcNow;
 
-                await _context.SaveChangesAsync();
-            }
+                    await _context.SaveChangesAsync();
+                }
+            }, warning => _log.LogWarning("{Warning}", warning));
         }
     }
 }

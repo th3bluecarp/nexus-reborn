@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Group;
 using NexusForever.Database.Group.Model;
 using NexusForever.Database.Group.Repository;
@@ -18,51 +20,57 @@ namespace NexusForever.Server.GroupServer.Job
         private readonly IInternalMessagePublisher _messagePublisher;
         private readonly GroupRepository _repository;
         private readonly GroupContext _context;
+        private readonly ILogger<GroupDirtyPositionScheduledJob> _log;
 
         public GroupDirtyPositionScheduledJob(
             IServiceProvider serviceProvider,
             IInternalMessagePublisher messagePublisher,
             GroupRepository repository,
-            GroupContext context)
+            GroupContext context,
+            ILogger<GroupDirtyPositionScheduledJob> log)
         {
             _serviceProvider  = serviceProvider;
             _messagePublisher = messagePublisher;
             _repository       = repository;
             _context          = context;
+            _log              = log;
         }
 
         #endregion
 
         public async Task Execute(IJobExecutionContext context)
         {
-            while (!context.CancellationToken.IsCancellationRequested)
+            await BackgroundDatabaseFailureThrottle.RunAsync("group dirty-position poll", async () =>
             {
-                GroupModel model = await _repository.GetNextGroupWithDirtyPosition();
-                if (model == null)
-                    break;
-
-                var group = _serviceProvider.GetRequiredService<Group.Group>();
-                group.Initialise(model);
-
-                var memberPositionUpdated = new GroupMemberPositionUpdatedMessage
+                while (!context.CancellationToken.IsCancellationRequested)
                 {
-                    Group          = await group.ToInternalGroup(),
-                    UpdatedMembers = []
-                };
+                    GroupModel model = await _repository.GetNextGroupWithDirtyPosition();
+                    if (model == null)
+                        break;
 
-                foreach (GroupMember groupMember in group.GetMembers())
-                {
-                    if (!groupMember.PositionDirty)
-                        continue;
+                    var group = _serviceProvider.GetRequiredService<Group.Group>();
+                    group.Initialise(model);
 
-                    memberPositionUpdated.UpdatedMembers.Add(await groupMember.ToInternalGroupMember());
-                    groupMember.PositionDirty = false;
+                    var memberPositionUpdated = new GroupMemberPositionUpdatedMessage
+                    {
+                        Group          = await group.ToInternalGroup(),
+                        UpdatedMembers = []
+                    };
+
+                    foreach (GroupMember groupMember in group.GetMembers())
+                    {
+                        if (!groupMember.PositionDirty)
+                            continue;
+
+                        memberPositionUpdated.UpdatedMembers.Add(await groupMember.ToInternalGroupMember());
+                        groupMember.PositionDirty = false;
+                    }
+
+                    await _messagePublisher.PublishAsync(memberPositionUpdated);
+
+                    await _context.SaveChangesAsync();
                 }
-
-                await _messagePublisher.PublishAsync(memberPositionUpdated);
-
-                await _context.SaveChangesAsync();
-            }
+            }, warning => _log.LogWarning("{Warning}", warning));
         }
     }
 }

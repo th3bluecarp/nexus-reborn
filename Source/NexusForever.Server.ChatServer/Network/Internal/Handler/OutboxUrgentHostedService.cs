@@ -2,6 +2,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Chat;
 using NexusForever.Database.Chat.Model;
 using NexusForever.Database.Chat.Repository;
@@ -18,15 +20,18 @@ namespace NexusForever.Server.ChatServer.Network.Internal.Handler
         private readonly IServiceProvider _serviceProvider;
         private readonly OutboxUrgentSignal _outboxSignal;
         private readonly IInternalMessagePublisher _messagePublisher;
+        private readonly ILogger<OutboxUrgentHostedService> _log;
 
         public OutboxUrgentHostedService(
             IServiceProvider serviceProvider,
             OutboxUrgentSignal outboxSignal,
-            IInternalMessagePublisher messagePublisher)
+            IInternalMessagePublisher messagePublisher,
+            ILogger<OutboxUrgentHostedService> log)
         {
             _serviceProvider  = serviceProvider;
             _outboxSignal     = outboxSignal;
             _messagePublisher = messagePublisher;
+            _log              = log;
         }
 
         #endregion
@@ -40,35 +45,38 @@ namespace NexusForever.Server.ChatServer.Network.Internal.Handler
 
                 while (_outboxSignal.ReadUrgent(out Guid guid))
                 {
-                    IServiceScope scope = _serviceProvider.CreateScope();
+                    await BackgroundDatabaseFailureThrottle.RunAsync("chat urgent-outbox poll", async () =>
+                    {
+                        using IServiceScope scope = _serviceProvider.CreateScope();
 
-                    ChatContext context = scope.ServiceProvider.GetRequiredService<ChatContext>();
-                    InternalMessageRepository repository = scope.ServiceProvider.GetRequiredService<InternalMessageRepository>();
+                        ChatContext context = scope.ServiceProvider.GetRequiredService<ChatContext>();
+                        InternalMessageRepository repository = scope.ServiceProvider.GetRequiredService<InternalMessageRepository>();
 
-                    InternalMessageModel message = await repository.GetMessageAsync(guid);
-                    if (message == null)
-                        continue;
+                        InternalMessageModel message = await repository.GetMessageAsync(guid);
+                        if (message == null)
+                            return;
 
-                    Type type = Type.GetType(message.Type);
-                    if (type == null)
-                        continue;
+                        Type type = Type.GetType(message.Type);
+                        if (type == null)
+                            return;
 
-                    var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(message.Metadata);
-                    PropagationContext parent = Propagators.DefaultTextMapPropagator.Extract(default, metadata,
-                        (headers, key) => headers.TryGetValue(key, out string value) ? new[] { value } : []);
+                        var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(message.Metadata);
+                        PropagationContext parent = Propagators.DefaultTextMapPropagator.Extract(default, metadata,
+                            (headers, key) => headers.TryGetValue(key, out string value) ? new[] { value } : []);
 
-                    using Activity activity = TraceStatic.Messaging.StartActivity($"Receive Outbox Message {type}", ActivityKind.Consumer, parent.ActivityContext);
-                    activity?.SetTag("MessageId", message.Id);
-                    activity?.SetTag("Type", type);
-                    activity?.SetTag("Urgent", true);
-                    activity?.SetTag("CreatedAt", message.CreatedAt);
+                        using Activity activity = TraceStatic.Messaging.StartActivity($"Receive Outbox Message {type}", ActivityKind.Consumer, parent.ActivityContext);
+                        activity?.SetTag("MessageId", message.Id);
+                        activity?.SetTag("Type", type);
+                        activity?.SetTag("Urgent", true);
+                        activity?.SetTag("CreatedAt", message.CreatedAt);
 
-                    object payload = JsonSerializer.Deserialize(message.Payload, type);
-                    await _messagePublisher.PublishAsync(payload);
+                        object payload = JsonSerializer.Deserialize(message.Payload, type);
+                        await _messagePublisher.PublishAsync(payload);
 
-                    message.ProcessedAt = DateTime.UtcNow;
+                        message.ProcessedAt = DateTime.UtcNow;
 
-                    await context.SaveChangesAsync(stoppingToken);
+                        await context.SaveChangesAsync(stoppingToken);
+                    }, warning => _log.LogWarning("{Warning}", warning));
                 }
             }
         }

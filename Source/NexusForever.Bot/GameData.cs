@@ -1421,7 +1421,9 @@ internal sealed class BotGameData
 
     public IReadOnlyList<uint> GetPrerequisiteBranchGiverCreatureIds(RunOptions options)
     {
-        IEnumerable<QuestDefinition> roots = options.ZoneId is uint zoneId
+        IEnumerable<QuestDefinition> roots = options.OnlyQuestIds.Count > 0
+            ? options.OnlyQuestIds.Select(GetQuest)
+            : options.ZoneId is uint zoneId
             ? quests.Entries
                 .Where(entry => ZoneFamily(zoneId).Contains(entry.WorldZoneId) && MatchesFaction(entry, options.Faction))
                 .Select(entry => GetQuest(checked((ushort)entry.Id)))
@@ -1471,10 +1473,22 @@ internal sealed class BotGameData
 
         // a zone's quests sit in its sub zones (Algoroc 13 has 5 child zones and 25 grandchildren; only 57 of its quests name 13)
         IReadOnlySet<uint> zoneFamily = ZoneFamily(options.ZoneId.Value);
-        QuestDefinition[] roots = quests.Entries
-            .Where(entry => zoneFamily.Contains(entry.WorldZoneId) && MatchesFaction(entry, options.Faction))
-            .Select(entry => GetQuest(checked((ushort)entry.Id)))
-            .ToArray();
+        QuestDefinition[] roots;
+        if (options.OnlyQuestIds.Count > 0)
+        {
+            roots = options.OnlyQuestIds.Select(GetQuest).ToArray();
+            QuestDefinition? outsideZone = roots.FirstOrDefault(definition =>
+                !zoneFamily.Contains(definition.Entry.WorldZoneId) || !MatchesFaction(definition.Entry, options.Faction));
+            if (outsideZone is not null)
+                throw new BotFailureException($"Quest {outsideZone.Id} is not a {options.Faction} quest in zone {options.ZoneId}.");
+        }
+        else
+        {
+            roots = quests.Entries
+                .Where(entry => zoneFamily.Contains(entry.WorldZoneId) && MatchesFaction(entry, options.Faction))
+                .Select(entry => GetQuest(checked((ushort)entry.Id)))
+                .ToArray();
+        }
         if (roots.Length == 0)
             throw new BotFailureException($"No {options.Faction} quests were found in zone {options.ZoneId}.");
 

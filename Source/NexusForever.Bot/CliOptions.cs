@@ -6,6 +6,7 @@ internal sealed record PrepOptions(string Database, string Email, string Passwor
 
 internal sealed record RunOptions(
     IReadOnlyList<ushort> QuestIds,
+    IReadOnlyList<ushort> OnlyQuestIds,
     uint? ZoneId,
     BotFaction Faction,
     BotPath Path,
@@ -85,10 +86,11 @@ internal static class CliOptions
         Usage:
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
-          NexusForever.Bot run (--zone <id> --faction exile|dominion [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
 
         Path missions of a zone run (--paths 1). The run has one budget, --max-minutes: the quests come first and the
         missions get what is left, each mission 6 minutes at most (settler hub missions 15).
+          --only-quests 4532  in a zone run, run only the listed quests and the prerequisite quests needed to offer them
           --missions-first 1   the missions come first, the quests get what is left
           --missions-only 1    only the missions, no quest phase. Before each mission the bot takes the level of the
                                toughest solo enemy the mission has it kill or that is spawned within 150 m of it,
@@ -142,7 +144,7 @@ internal static class CliOptions
 
     private static RunOptions ParseRun(Dictionary<string, string> values)
     {
-        RequireOnly(values, "quest", "zone", "faction", "path", "paths", "missions-first", "missions-only", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
+        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
 
         bool hasQuest = values.TryGetValue("quest", out string? questValue);
         bool hasZone = values.TryGetValue("zone", out string? zoneValue);
@@ -150,6 +152,7 @@ internal static class CliOptions
             throw new ArgumentException("Specify exactly one of --quest or --zone.");
 
         List<ushort> questIds = [];
+        List<ushort> onlyQuestIds = [];
         uint? zoneId = null;
         if (hasQuest && string.Equals(questValue, "none", StringComparison.OrdinalIgnoreCase))
         {
@@ -171,6 +174,20 @@ internal static class CliOptions
             if (!uint.TryParse(zoneValue, out uint parsedZone) || parsedZone == 0)
                 throw new ArgumentException("--zone must be a positive integer.");
             zoneId = parsedZone;
+        }
+
+        if (values.TryGetValue("only-quests", out string? onlyQuestValue))
+        {
+            if (!hasZone)
+                throw new ArgumentException("--only-quests is available only with --zone.");
+            foreach (string item in onlyQuestValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!ushort.TryParse(item, out ushort questId) || questId == 0)
+                    throw new ArgumentException("--only-quests must be a comma-separated list of positive 16-bit integers.");
+                onlyQuestIds.Add(questId);
+            }
+            if (onlyQuestIds.Count == 0 || onlyQuestIds.Count != onlyQuestIds.Distinct().Count())
+                throw new ArgumentException("--only-quests must contain one or more distinct quest ids.");
         }
 
         BotFaction faction = values.GetValueOrDefault("faction", "exile").ToLowerInvariant() switch
@@ -200,6 +217,8 @@ internal static class CliOptions
         };
         if (values.ContainsKey("paths") && !hasZone)
             throw new ArgumentException("--paths is available only with --zone.");
+        if (onlyQuestIds.Count > 0 && paths)
+            throw new ArgumentException("--only-quests cannot be combined with --paths 1; it runs quests only.");
         Endpoint? sts = values.TryGetValue("sts", out string? stsValue) ? Endpoint.Parse(stsValue) : null;
         string? password = values.TryGetValue("password", out string? passwordValue) && !string.IsNullOrWhiteSpace(passwordValue)
             ? passwordValue
@@ -258,6 +277,7 @@ internal static class CliOptions
 
         return new RunOptions(
             questIds,
+            onlyQuestIds,
             zoneId,
             faction,
             path,

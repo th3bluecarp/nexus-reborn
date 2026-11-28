@@ -21,6 +21,7 @@ namespace NexusForever.Game.Server
 
         private readonly UpdateTimer checkTimer = new(60d);
         private readonly UpdateTimer pingCheckTimer = new(15d);
+        private const string DatabasePollOperation = "server-manager-poll";
 
         private Thread serverPollThread;
         private readonly ManualResetEventSlim waitHandle = new();
@@ -39,8 +40,7 @@ namespace NexusForever.Game.Server
 
             serverRealmId = realmId;
 
-            InitialiseServers();
-            InitialiseServerMessages();
+            InitialiseServersAndMessages();
 
             // make sure the assigned realm id in the configuration file exists in the database
             if (realmId != null && Servers.All(s => s.Model.Id != realmId))
@@ -55,22 +55,24 @@ namespace NexusForever.Game.Server
             waitHandle.Wait();
         }
 
-        private void InitialiseServers()
+        private void InitialiseServersAndMessages()
         {
             // keep the last ping result: a fresh entry starts offline, so the realm read as unavailable
             // for the seconds between this reload and the next ping and logins got NoRealmsAvailable
             Dictionary<byte, bool> online = Servers?.ToDictionary(s => s.Model.Id, s => s.IsOnline) ?? new();
-            Servers = DatabaseManager.Instance.GetDatabase<AuthDatabase>().GetServers()
+            AuthDatabase database = DatabaseManager.Instance.GetDatabase<AuthDatabase>();
+            ImmutableList<IServerInfo> servers = database.GetServers()
                 .Select(s => (IServerInfo)new ServerInfo(s, online.GetValueOrDefault(s.Id)))
                 .ToImmutableList();
-        }
-
-        private void InitialiseServerMessages()
-        {
-            ServerMessages = DatabaseManager.Instance.GetDatabase<AuthDatabase>().GetServerMessages()
+            ImmutableList<IServerMessageInfo> messages = database.GetServerMessages()
                 .GroupBy(m => m.Index)
                 .Select(g => (IServerMessageInfo)new ServerMessageInfo(g))
                 .ToImmutableList();
+
+            // Publish both snapshots only after both queries have succeeded. A failed refresh therefore leaves all
+            // readers on the last complete data set rather than exposing half of a refresh.
+            Servers = servers;
+            ServerMessages = messages;
         }
 
         private void ServerPollThread()
@@ -88,8 +90,21 @@ namespace NexusForever.Game.Server
                 checkTimer.Update(lastTick);
                 if (checkTimer.HasElapsed)
                 {
-                    InitialiseServers();
-                    InitialiseServerMessages();
+                    try
+                    {
+                        InitialiseServersAndMessages();
+                        BackgroundDatabaseFailureThrottle.RecordSuccess(DatabasePollOperation);
+                    }
+                    catch (Exception exception) when (BackgroundDatabaseFailureThrottle.IsDatabaseFailure(exception))
+                    {
+                        BackgroundDatabaseFailureNotice notice = BackgroundDatabaseFailureThrottle.RecordFailure(DatabasePollOperation);
+                        if (notice.ShouldLog)
+                        {
+                            string state = notice.ConsecutiveFailures == 1 ? "failed" : "is still failing";
+                            log.Warn($"Server database refresh {state} ({notice.ConsecutiveFailures} consecutive failure(s)); "
+                                + $"keeping the last good server data and retrying on the next poll: {BackgroundDatabaseFailureThrottle.GetMessage(exception)}");
+                        }
+                    }
 
                     checkTimer.Reset();
                 }

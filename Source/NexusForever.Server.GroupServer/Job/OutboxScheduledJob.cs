@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Group;
 using NexusForever.Database.Group.Model;
 using NexusForever.Database.Group.Repository;
@@ -18,47 +20,53 @@ namespace NexusForever.Server.GroupServer.Job
         private readonly IInternalMessagePublisher _messagePublisher;
         private readonly InternalMessageRepository _repository;
         private readonly GroupContext _context;
+        private readonly ILogger<OutboxScheduledJob> _log;
 
         public OutboxScheduledJob(
             IInternalMessagePublisher messagePublisher,
             InternalMessageRepository repository,
-            GroupContext context)
+            GroupContext context,
+            ILogger<OutboxScheduledJob> log)
         {
             _messagePublisher = messagePublisher;
             _repository       = repository;
             _context          = context;
+            _log              = log;
         }
 
         #endregion
 
         public async Task Execute(IJobExecutionContext context)
         {
-            while (!context.CancellationToken.IsCancellationRequested)
+            await BackgroundDatabaseFailureThrottle.RunAsync("group outbox poll", async () =>
             {
-                InternalMessageModel message = await _repository.GetNextMessage();
-                if (message == null)
-                    break;
+                while (!context.CancellationToken.IsCancellationRequested)
+                {
+                    InternalMessageModel message = await _repository.GetNextMessage();
+                    if (message == null)
+                        break;
 
-                var type = Type.GetType(message.Type);
-                if (type == null)
-                    continue;
+                    var type = Type.GetType(message.Type);
+                    if (type == null)
+                        continue;
 
-                var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(message.Metadata);
-                PropagationContext parent = Propagators.DefaultTextMapPropagator.Extract(default, metadata,
-                    (headers, key) => headers.TryGetValue(key, out string value) ? new[] { value } : []);
+                    var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(message.Metadata);
+                    PropagationContext parent = Propagators.DefaultTextMapPropagator.Extract(default, metadata,
+                        (headers, key) => headers.TryGetValue(key, out string value) ? new[] { value } : []);
 
-                using Activity activity = TraceStatic.Messaging.StartActivity($"Receive Outbox Message {type}", ActivityKind.Consumer, parent.ActivityContext);
-                activity?.SetTag("MessageId", message.Id);
-                activity?.SetTag("Type", type);
-                activity?.SetTag("CreatedAt", message.CreatedAt);
+                    using Activity activity = TraceStatic.Messaging.StartActivity($"Receive Outbox Message {type}", ActivityKind.Consumer, parent.ActivityContext);
+                    activity?.SetTag("MessageId", message.Id);
+                    activity?.SetTag("Type", type);
+                    activity?.SetTag("CreatedAt", message.CreatedAt);
 
-                object payload = JsonSerializer.Deserialize(message.Payload, type);
-                await _messagePublisher.PublishAsync(payload);
+                    object payload = JsonSerializer.Deserialize(message.Payload, type);
+                    await _messagePublisher.PublishAsync(payload);
 
-                message.ProcessedAt = DateTime.UtcNow;
+                    message.ProcessedAt = DateTime.UtcNow;
 
-                await _context.SaveChangesAsync();
-            }
+                    await _context.SaveChangesAsync();
+                }
+            }, warning => _log.LogWarning("{Warning}", warning));
         }
     }
 }

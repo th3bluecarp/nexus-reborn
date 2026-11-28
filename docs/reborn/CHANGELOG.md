@@ -2,6 +2,14 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-11-27, Galeras batch 9
+
+Not deployed or run against a server. No game/client protocol semantics or group-content rules changed.
+
+- **Database hiccups no longer terminate autonomous server work.** Auth and World's shared realm poll now catches database-only failures, keeps the last complete realm/message query results, and retries after 60 seconds. Chat's urgent outbox background service and the Chat, Friendship and Group Quartz database jobs likewise end only the failed attempt and retry on their next scheduled poll. The first failure and one still-failing warning per minute contain the exception message without repeated stack traces; non-database and request-path exceptions still propagate.
+- **The nightly distinguishes SERVER DOWN from an empty quest run.** Before every path it checks the PC's STS, auth and world listeners (6600, 23115, 24000). A missing listener or any failure recorded in the bot's matching login/setup step produces a SERVER DOWN log/push naming the failed step, skips dashboard aggregation, and still stamps the nightly heartbeat.
+- **One or more zone quests can run alone.** The bot's `--only-quests id[,id...]` zone option limits the plan to those quests plus the prerequisites needed to make them available and rejects path missions. `bot-nightly.sh` reads `ONLY_QUESTS`; a focused run defaults to one Soldier leg unless `BOT_PATHS` is explicitly supplied.
+
 ## 2026-11-26, Galeras batch 8c
 
 From soldier quest run 20261125-225924 and missions-only runs 20261125-221939 (batch 8b) and 20261125-183527 (4cf5ddfe). No world data, table data, bot combat logic or mission rule changed.

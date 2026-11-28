@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NexusForever.Database;
 using NexusForever.Database.Group;
 using NexusForever.Database.Group.Model;
 using NexusForever.Database.Group.Repository;
@@ -18,53 +20,59 @@ namespace NexusForever.Server.GroupServer.Job
         private readonly IInternalMessagePublisher _messagePublisher;
         private readonly CharacterRepository _repository;
         private readonly GroupContext _context;
+        private readonly ILogger<CharacterDirtyStatsScheduledJob> _log;
 
         public CharacterDirtyStatsScheduledJob(
             IServiceProvider serviceProvider,
             IInternalMessagePublisher messagePublisher,
             CharacterRepository repository,
-            GroupContext context)
+            GroupContext context,
+            ILogger<CharacterDirtyStatsScheduledJob> log)
         {
             _serviceProvider  = serviceProvider;
             _messagePublisher = messagePublisher;
             _repository       = repository;
             _context          = context;
+            _log              = log;
         }
 
         #endregion
 
         public async Task Execute(IJobExecutionContext context)
         {
-            while (!context.CancellationToken.IsCancellationRequested)
+            await BackgroundDatabaseFailureThrottle.RunAsync("group dirty-stats poll", async () =>
             {
-                CharacterModel model = await _repository.GetNextCharacterWithDirtyStats();
-                if (model == null)
-                    break;
-
-                var character = _serviceProvider.GetRequiredService<Character.Character>();
-                character.Initialise(model);
-
-                foreach (Character.CharacterGroup characterGroup in character.GetGroups())
+                while (!context.CancellationToken.IsCancellationRequested)
                 {
-                    Group.Group group = await characterGroup.GetGroupAsync();
-                    if (group == null)
-                        continue;
+                    CharacterModel model = await _repository.GetNextCharacterWithDirtyStats();
+                    if (model == null)
+                        break;
 
-                    GroupMember member = group.GetMember(character.Identity);
-                    if (member == null)
-                        continue;
+                    var character = _serviceProvider.GetRequiredService<Character.Character>();
+                    character.Initialise(model);
 
-                    await _messagePublisher.PublishAsync(new GroupMemberStatsUpdatedMessage
+                    foreach (Character.CharacterGroup characterGroup in character.GetGroups())
                     {
-                        Group  = await group.ToInternalGroup(),
-                        Member = await member.ToInternalGroupMember(),
-                    });
+                        Group.Group group = await characterGroup.GetGroupAsync();
+                        if (group == null)
+                            continue;
+
+                        GroupMember member = group.GetMember(character.Identity);
+                        if (member == null)
+                            continue;
+
+                        await _messagePublisher.PublishAsync(new GroupMemberStatsUpdatedMessage
+                        {
+                            Group  = await group.ToInternalGroup(),
+                            Member = await member.ToInternalGroupMember(),
+                        });
+                    }
+
+                    character.StatsDirty = false;
+
+                    await _context.SaveChangesAsync();
                 }
-
-                character.StatsDirty = false;
-
-                await _context.SaveChangesAsync();
-            }
+            }, warning => _log.LogWarning("{Warning}", warning));
         }
     }
 }
