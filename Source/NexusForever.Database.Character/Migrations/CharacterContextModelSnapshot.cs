@@ -174,6 +174,46 @@ namespace NexusForever.Database.Character.Migrations
                     b.ToTable("character_archive", (string)null);
                 });
 
+            modelBuilder.Entity("NexusForever.Database.Character.Model.CharacterSettlerImprovementModel", b =>
+                {
+                    b.Property<ulong>("Id")
+                        .HasColumnType("bigint(20) unsigned")
+                        .HasDefaultValue(0ul)
+                        .HasColumnName("id");
+
+                    b.Property<uint>("GroupId")
+                        .HasColumnType("int(10) unsigned")
+                        .HasDefaultValue(0u)
+                        .HasColumnName("groupId");
+
+                    b.Property<uint>("Bundles")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int(10) unsigned")
+                        .HasDefaultValue(1u)
+                        .HasColumnName("bundles");
+
+                    b.Property<DateTime?>("Expires")
+                        .HasColumnType("datetime")
+                        .HasColumnName("expires");
+
+                    b.Property<uint>("HubId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int(10) unsigned")
+                        .HasDefaultValue(0u)
+                        .HasColumnName("hubId");
+
+                    b.Property<uint>("Tier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int(10) unsigned")
+                        .HasDefaultValue(0u)
+                        .HasColumnName("tier");
+
+                    b.HasKey("Id", "GroupId")
+                        .HasName("PRIMARY");
+
+                    b.ToTable("character_settler_improvement", (string)null);
+                });
+
             modelBuilder.Entity("NexusForever.Database.Character.Model.CharacterBindModel", b =>
                 {
                     b.Property<ulong>("Id")
@@ -2671,6 +2711,18 @@ namespace NexusForever.Database.Character.Migrations
                     b.Navigation("Character");
                 });
 
+            modelBuilder.Entity("NexusForever.Database.Character.Model.CharacterSettlerImprovementModel", b =>
+                {
+                    b.HasOne("NexusForever.Database.Character.Model.CharacterModel", "Character")
+                        .WithMany("SettlerImprovement")
+                        .HasForeignKey("Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK__character_settler_improvement_id__character_id");
+
+                    b.Navigation("Character");
+                });
+
             modelBuilder.Entity("NexusForever.Database.Character.Model.CharacterBindModel", b =>
                 {
                     b.HasOne("NexusForever.Database.Character.Model.CharacterModel", "Character")
@@ -3163,6 +3215,8 @@ namespace NexusForever.Database.Character.Migrations
                     b.Navigation("Residence");
 
                     b.Navigation("RewardTrack");
+
+                    b.Navigation("SettlerImprovement");
 
                     b.Navigation("Spell");
 

@@ -55,6 +55,7 @@ namespace NexusForever.Database.Character.Model
         public ICollection<CharacterMailModel> Mail { get; set; } = new HashSet<CharacterMailModel>();
         public ICollection<CharacterPathModel> Path { get; set; } = new HashSet<CharacterPathModel>();
         public ICollection<CharacterPathMissionModel> PathMission { get; set; } = new HashSet<CharacterPathMissionModel>();
+        public ICollection<CharacterSettlerImprovementModel> SettlerImprovement { get; set; } = new HashSet<CharacterSettlerImprovementModel>();
         public ICollection<CharacterRewardTrackModel> RewardTrack { get; set; } = new HashSet<CharacterRewardTrackModel>();
         public ICollection<CharacterArchiveModel> Archive { get; set; } = new HashSet<CharacterArchiveModel>();
         public ICollection<CharacterTradeskillModel> Tradeskill { get; set; } = new HashSet<CharacterTradeskillModel>();

@@ -110,6 +110,8 @@ namespace NexusForever.Game.Entity
 
                 missions.Add(missionModel.MissionId, mission);
             }
+
+            InitialiseSettlerImprovements(model);
         }
 
         private static PathMission CreateMission(ushort missionId)
@@ -296,6 +298,8 @@ namespace NexusForever.Game.Entity
                 mission.IsNew   = false;
                 mission.IsDirty = false;
             }
+
+            SaveSettlerImprovements(context);
         }
 
         /// <summary>

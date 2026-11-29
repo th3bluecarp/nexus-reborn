@@ -2,6 +2,14 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-11-29, Batch 12
+
+Not deployed or run against a server. The solution was build-checked in the constrained SDK container; live client and database proof still to do.
+
+- **Permanent settler improvements survive relog and restart.** A new character table stores the hub, improvement group, built tier, nullable expiry and bundle count. `PathMissionManager` loads those rows with path missions and writes only dirty improvement rows through the existing 60-second asynchronous character save. Depot visibility therefore sends the restored `ServerPathSettlerAddImprovementInfoToUnit` and `ServerPathSettlerBuildStatusList` state; the existing in-range effect code, including Camp Icefury's mortar team, sees the restored build. A cascading character foreign key prevents orphan rows. Characters with no rows behave as before. The migration is applied by the WorldServer startup database migration pass.
+- **Choosing the active tier again is unchanged.** On a permanent improvement it is still ignored and costs nothing; in timed mode it still adds one bundle up to the client-table cap, and that bundle count is now saved.
+- **The parity export follows owner characters, not test bots.** `wildstar-parity/zone-export.ps1` now excludes the case-sensitive `Bot ` name prefix from both quest and current-character exports and ranks only completed, ready and accepted states per quest across all remaining characters, in that order; botched, mentioned, abandoned and ignored rows cannot outrank progress. Its required pre-edit backup is `zone-export.ps1.bak-20261129-b12`.
+
 ## 2026-11-28, batch 11 (Northern Wilds gap study)
 
 Not deployed or run against a server. Built in a container, no tests exist in the solution. One server rule changed (timed holdout waves), no world data or group content rule changed. Study and evidence: `specs/b11-report.md`.

@@ -25,6 +25,7 @@ namespace NexusForever.Database.Character
         public DbSet<CharacterMailAttachmentModel> CharacterMailAttachment { get; set; }
         public DbSet<CharacterPathModel> CharacterPath { get; set; }
         public DbSet<CharacterPathMissionModel> CharacterPathMission { get; set; }
+        public DbSet<CharacterSettlerImprovementModel> CharacterSettlerImprovement { get; set; }
         public DbSet<CharacterBindModel> CharacterBind { get; set; }
         public DbSet<CharacterPetCustomisationModel> CharacterPetCustomisation { get; set; }
         public DbSet<CharacterPetFlairModel> CharacterPetFlair { get; set; }
@@ -1364,6 +1365,51 @@ namespace NexusForever.Database.Character
                     .WithMany(p => p.PathMission)
                     .HasForeignKey(d => d.Id)
                     .HasConstraintName("FK__character_path_mission_id__character_id");
+            });
+
+            modelBuilder.Entity<CharacterSettlerImprovementModel>(entity =>
+            {
+                entity.ToTable("character_settler_improvement");
+
+                entity.HasKey(e => new { e.Id, e.GroupId })
+                    .HasName("PRIMARY");
+
+                entity.Property(e => e.Id)
+                    .HasColumnName("id")
+                    .HasColumnType("bigint(20) unsigned")
+                    .HasDefaultValue(0)
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.HubId)
+                    .HasColumnName("hubId")
+                    .HasColumnType("int(10) unsigned")
+                    .HasDefaultValue(0);
+
+                entity.Property(e => e.GroupId)
+                    .HasColumnName("groupId")
+                    .HasColumnType("int(10) unsigned")
+                    .HasDefaultValue(0)
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.Tier)
+                    .HasColumnName("tier")
+                    .HasColumnType("int(10) unsigned")
+                    .HasDefaultValue(0);
+
+                entity.Property(e => e.Expires)
+                    .HasColumnName("expires")
+                    .HasColumnType("datetime")
+                    .HasDefaultValue(null);
+
+                entity.Property(e => e.Bundles)
+                    .HasColumnName("bundles")
+                    .HasColumnType("int(10) unsigned")
+                    .HasDefaultValue(1);
+
+                entity.HasOne(d => d.Character)
+                    .WithMany(p => p.SettlerImprovement)
+                    .HasForeignKey(d => d.Id)
+                    .HasConstraintName("FK__character_settler_improvement_id__character_id");
             });
 
             modelBuilder.Entity<CharacterRewardTrackModel>(entity =>

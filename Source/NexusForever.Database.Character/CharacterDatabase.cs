@@ -137,6 +137,7 @@ namespace NexusForever.Database.Character
                 .Include(c => c.Currency)
                 .Include(c => c.Path)
                 .Include(c => c.PathMission)
+                .Include(c => c.SettlerImprovement)
                 .Include(c => c.RewardTrack)
                 .Include(c => c.Archive)
                 .Include(c => c.Tradeskill)

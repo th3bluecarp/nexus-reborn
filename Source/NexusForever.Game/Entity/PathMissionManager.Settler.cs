@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
+using NexusForever.Database.Character;
+using NexusForever.Database.Character.Model;
 using NexusForever.Game.Abstract.Entity;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Spell;
@@ -26,12 +28,81 @@ namespace NexusForever.Game.Entity
     {
         private class BuiltImprovement
         {
+            public uint HubId { get; init; }
             public uint Tier { get; init; }
             public DateTime? Expires { get; set; }
             public uint Bundles { get; set; } = 1u;
+            public bool IsNew { get; set; }
+            public bool IsDirty { get; set; }
         }
 
         private readonly Dictionary<uint, BuiltImprovement> builtImprovements = [];
+        private readonly HashSet<uint> removedSettlerImprovements = [];
+
+        private void InitialiseSettlerImprovements(CharacterModel model)
+        {
+            foreach (CharacterSettlerImprovementModel improvementModel in model.SettlerImprovement)
+            {
+                PathSettlerImprovementGroupEntry group = GameTableManager.Instance.PathSettlerImprovementGroup.GetEntry(improvementModel.GroupId);
+                if (group == null || group.PathSettlerHubId != improvementModel.HubId || improvementModel.Tier == 0u
+                    || improvementModel.Tier > ImprovementTiers(group).Length)
+                {
+                    removedSettlerImprovements.Add(improvementModel.GroupId);
+                    continue;
+                }
+
+                builtImprovements[improvementModel.GroupId] = new BuiltImprovement
+                {
+                    HubId   = improvementModel.HubId,
+                    Tier    = improvementModel.Tier,
+                    Expires = improvementModel.Expires,
+                    Bundles = Math.Max(improvementModel.Bundles, 1u)
+                };
+            }
+        }
+
+        private void SaveSettlerImprovements(CharacterContext context)
+        {
+            foreach (uint groupId in removedSettlerImprovements)
+            {
+                context.Remove(new CharacterSettlerImprovementModel
+                {
+                    Id      = player.CharacterId,
+                    GroupId = groupId
+                });
+            }
+            removedSettlerImprovements.Clear();
+
+            foreach ((uint groupId, BuiltImprovement built) in builtImprovements)
+            {
+                if (!built.IsNew && !built.IsDirty)
+                    continue;
+
+                var model = new CharacterSettlerImprovementModel
+                {
+                    Id      = player.CharacterId,
+                    HubId   = built.HubId,
+                    GroupId = groupId,
+                    Tier    = built.Tier,
+                    Expires = built.Expires,
+                    Bundles = built.Bundles
+                };
+
+                if (built.IsNew)
+                    context.Add(model);
+                else
+                {
+                    var entity = context.Attach(model);
+                    entity.Property(p => p.HubId).IsModified   = true;
+                    entity.Property(p => p.Tier).IsModified    = true;
+                    entity.Property(p => p.Expires).IsModified = true;
+                    entity.Property(p => p.Bundles).IsModified = true;
+                }
+
+                built.IsNew   = false;
+                built.IsDirty = false;
+            }
+        }
 
         /// <summary>
         /// Reborn choice (Brian 2026-10-20): built improvements never expire. Retail ran them for DurationPerBundleMs per bundle,
@@ -132,6 +203,8 @@ namespace NexusForever.Game.Entity
             if (built.Expires != null && built.Expires < DateTime.UtcNow)
             {
                 builtImprovements.Remove(groupId);
+                if (!built.IsNew)
+                    removedSettlerImprovements.Add(groupId);
                 return null;
             }
 
@@ -282,15 +355,21 @@ namespace NexusForever.Game.Entity
             uint bundleMs = Math.Max(group.DurationPerBundleMs, 60000u);
             if (recontribute)
             {
+                // a permanent improvement never reaches this point (returned above): nothing to add, nothing charged
                 built.Expires = built.Expires.Value.AddMilliseconds(bundleMs);
                 built.Bundles++;
+                built.IsDirty = true;
             }
             else
             {
+                bool replacesStoredImprovement = removedSettlerImprovements.Remove(group.Id) || built is { IsNew: false };
                 builtImprovements[group.Id] = new BuiltImprovement
                 {
+                    HubId   = group.PathSettlerHubId,
                     Tier    = tier + 1u,
-                    Expires = PermanentImprovements || group.DurationPerBundleMs == uint.MaxValue ? null : DateTime.UtcNow.AddMilliseconds(bundleMs)
+                    Expires = PermanentImprovements || group.DurationPerBundleMs == uint.MaxValue ? null : DateTime.UtcNow.AddMilliseconds(bundleMs),
+                    IsNew   = !replacesStoredImprovement,
+                    IsDirty = replacesStoredImprovement
                 };
             }
 
