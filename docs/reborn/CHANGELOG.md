@@ -2,6 +2,15 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-11-28, batch 11 (Northern Wilds gap study)
+
+Not deployed or run against a server. Built in a container, no tests exist in the solution. One server rule changed (timed holdout waves), no world data or group content rule changed. Study and evidence: `specs/b11-report.md`.
+
+- **HOLDOUT: Conquer the Dominion (M34) can bring all five of its waves** (server, approximated, SEMANTICS). The table gives the event 5 waves, at most 20 s apart, in 60 s. Timed events ran on a fixed schedule, so the waves came at 3, 23 and 43 s and waves 4 and 5 never came (nightly 20261128-020005-zone35, soldier leg). A timed event whose schedule cannot bring every wave before the clock ends now brings the next wave 3 s after the last one is beaten, like the other event types (`PathMissionManager.Soldier.cs`, `Holdout.ScheduleDropsWaves`, used in `UpdateHoldout`). The win rule (last the clock), the wave sizes and every timed event whose schedule fits are unchanged. The Holdout start log line now says when an event runs this way.
+- **Finding: the parity dashboard shows every Scientist scan mission as missing because its generator reads the wrong file** (tracker only, nothing wrong on the server). `wildstar-parity/zones.sh` greps the scan rule ids out of `PathMissionManager.Scientist.cs` and `PathMissionManager.Discovery.cs`. The rules moved to `NexusForever.Game.Static/PlayerPath/ScientistMissionRules.cs` on 2026-11-24 (ed4b04be), so `scan_missions.txt` has been empty since and 205 missions show as missing. With the rule file added to that grep 201 of them become guessed (all three of Northern Wilds: 42, 160, 648) and 4 stay missing (2241 Farside, 2060 Malgrave, 3176 and 3254 Grimvault). The dashboard files are outside this work tree and were not changed.
+- **Finding: settler improvements are not saved** (not fixed, noted in SEMANTICS). They are called permanent but live only in the login session, a relog clears them. Mission credit is saved.
+- **Tracker rows brought up to date** (`parity.csv`: Path missions, Scientist scanbot, Settler improvements, Soldier holdouts) with the 2026-11-28 nightly as evidence. The SEMANTICS scan entry now points at the file that holds the rules.
+
 ## 2026-11-28, batch 10
 
 Not deployed or run against a server. No server behaviour, world data or group-content rule changed.

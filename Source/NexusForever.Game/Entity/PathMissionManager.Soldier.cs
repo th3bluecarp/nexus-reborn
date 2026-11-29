@@ -37,6 +37,9 @@ namespace NexusForever.Game.Entity
     /// event time runs out, the others by beating every wave before it does (running out of time is FailTimeOut). Both lose on
     /// death or when the soldier goes more than 60 m away. Defend events (types 1 and 3) also spawn the friendly units to guard
     /// when the client table names them (holdoutDefendTargets), and are lost when all of them die.
+    /// A beaten wave brings the next one after 3 s instead of the full gap (MaxTimeBetweenWaves is a maximum). Timed events keep
+    /// their fixed schedule, except the ones whose schedule cannot bring every wave of the table before the clock ends
+    /// (Holdout.ScheduleDropsWaves, M34 of the Northern Wilds): those bring the next wave early like the other types.
     /// </remarks>
     public partial class PathMissionManager
     {
@@ -55,6 +58,10 @@ namespace NexusForever.Game.Entity
             // spawns join the map on a later tick, a wave is not beaten before they had time to arrive
             public double WaveSpawnedAt { get; set; } = double.MinValue;
             public bool IsTimed => Event.PathSoldierEventType is 2u or 3u or 6u or 8u;
+            // a timed event whose fixed schedule (start delay, then one wave gap per wave) reaches the end of the event before its
+            // last wave: M34 has 5 waves in PathSoldierEventWave, at most 20 s apart, in a 60 s event, so waves 4 and 5 never came
+            public bool ScheduleDropsWaves => IsTimed
+                && Event.InitialSpawnTime + (ulong)Math.Max(Waves - 1, 0) * Math.Max(Event.MaxTimeBetweenWaves, 10000u) >= Event.MaxEventTime;
             // the mission's own creatures from the client table, Pool is then sorted from the weakest rank up
             public bool HasRoster { get; init; }
             public uint[] Bosses { get; init; } = [];
@@ -224,7 +231,8 @@ namespace NexusForever.Game.Entity
             holdoutLog.Info($"M{mission.Entry.Id} event {soldierEvent.Id} type {soldierEvent.PathSoldierEventType} started by {player.Name} (level {player.Level}, "
                 + $"health {player.Health}/{player.MaxHealth}) at {center}: {waves} waves, {holdout.Pool.Length} creature(s) in the pool [{string.Join(",", holdout.Pool)}]"
                 + $"{(hasRoster ? " (roster)" : "")}, {holdout.Bosses.Length} boss(es), {spawnPoints.Length} spawn point(s), {defendIds.Length} defender(s), "
-                + $"event time {soldierEvent.MaxEventTime} ms");
+                + $"event time {soldierEvent.MaxEventTime} ms"
+                + (holdout.ScheduleDropsWaves ? $", the schedule ({soldierEvent.InitialSpawnTime} ms, then {Math.Max(soldierEvent.MaxTimeBetweenWaves, 10000u)} ms a wave) cannot bring every wave: a beaten wave brings the next" : ""));
 
             SpawnHoldoutDefenders();
         }
@@ -341,8 +349,9 @@ namespace NexusForever.Game.Entity
             }
 
             // with nobody left the next wave comes sooner, the client's wave timer is told so it does not keep counting the
-            // full gap (timed events keep their schedule, they are about lasting the clock)
-            if (!holdout.IsTimed && !lastWave && holdout.WaveIndex >= 0 && !waveAlive
+            // full gap (timed events keep their schedule, they are about lasting the clock, unless that schedule cannot bring
+            // every wave of the table: the gap is a maximum, and only waves that follow a beaten one can all come in time)
+            if ((!holdout.IsTimed || holdout.ScheduleDropsWaves) && !lastWave && holdout.WaveIndex >= 0 && !waveAlive
                 && holdout.NextWave > holdout.Elapsed + HoldoutQuickWave)
             {
                 holdout.NextWave = holdout.Elapsed + HoldoutQuickWave;
