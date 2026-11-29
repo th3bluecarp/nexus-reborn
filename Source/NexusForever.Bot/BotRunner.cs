@@ -32,6 +32,9 @@ internal sealed class BotRunner
     // a gathered settler resource node despawns and comes back on the server's respawn timer; wait that long at the nearest node
     private static readonly TimeSpan SettlerNodeRespawnWait = TimeSpan.FromSeconds(100);
     private static readonly TimeSpan SettlerMissionTimeout = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan SettlerRelogSaveGateWait = TimeSpan.FromSeconds(16);
+    private static readonly TimeSpan SettlerRelogSaveTimeout = TimeSpan.FromSeconds(75);
+    private static readonly TimeSpan SettlerRelogDepotStatusTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan QuestNpcConfirmationTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan CorpseLootTimeout = TimeSpan.FromSeconds(5);
     // a quest started by a dropped item (A Heart of Stone: Stonefist's Heart, 74 % of kills; The Soul of Gloomstone: 60 %): the
@@ -96,6 +99,15 @@ internal sealed class BotRunner
     private readonly List<string> holdoutProgressPackets = [];
     private readonly List<string> resurrectionPacketsAfterAccept = [];
     private readonly HashSet<uint> usedSettlerResourceSpawnIds = [];
+    private sealed record SettlerImprovementObservation(uint HubId, uint GroupId, uint Tier);
+    private sealed record SettlerDepotProofTarget(
+        Spawn Spawn,
+        SettlerBuildDefinition Build,
+        PathMissionDefinition Mission,
+        IReadOnlyList<SettlerImprovementObservation> Improvements);
+    private readonly Dictionary<uint, SettlerImprovementObservation> rememberedSettlerImprovements = [];
+    private readonly Dictionary<uint, SettlerImprovementObservation> reloggedSettlerImprovements = [];
+    private bool collectingRelogSettlerImprovements;
 
     private BotGameData? gameData;
     private QuestDefinition? quest;
@@ -330,20 +342,20 @@ internal sealed class BotRunner
                 // only the path missions, no quest phase: Galeras soldier runs spend their whole 150 minutes on the quests and
                 // never reached a mission (missionTotal 0 in three runs)
                 log.Info("missions only: the quest phase is left out");
-                await RunPathMissionsAsync(wholeRun.Token);
+                await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
             }
             else if (options.Paths && options.MissionsFirst)
             {
                 // the Explorer, Scientist and Settler legs of a zone get an hour and Algoroc's quest phase alone runs
                 // 95 minutes: their missions come first and the quests fill whatever budget is left
-                await RunPathMissionsAsync(wholeRun.Token);
+                await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
                 await RunRequestedQuestAsync(wholeRun.Token);
             }
             else
             {
                 await RunRequestedQuestAsync(wholeRun.Token);
                 if (options.Paths)
-                    await RunPathMissionsAsync(wholeRun.Token);
+                    await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
             }
 
             bool failed = report.Quests.Any(questReport => questReport.Result == "FAIL")
@@ -658,7 +670,11 @@ internal sealed class BotRunner
         enteredWorldSent = false;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCharacterSelect,
             PacketCodec.ClientCharacterSelect(characterId), cancellationToken);
-        await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerPlayerEnteredWorld, cancellationToken);
+        ProtocolPacket response = await ReadWorldUntilAsync(
+            packet => packet.Opcode is GameMessageOpcode.ServerPlayerEnteredWorld or GameMessageOpcode.ServerCharacterSelectFail,
+            cancellationToken);
+        if (response.Opcode == GameMessageOpcode.ServerCharacterSelectFail)
+            throw new BotFailureException($"character {characterId} selection failed with {PacketCodec.ParseCharacterSelectFail(response.Body)}");
         if (worldLoadPending)
             throw new BotFailureException("ServerPlayerEnteredWorld arrived without completing the world-load state");
         if (playerGuid == 0)
@@ -829,6 +845,238 @@ internal sealed class BotRunner
             }
         }
     }
+
+    private async Task RunPathMissionsWithOptionalRelogAsync(CancellationToken cancellationToken)
+    {
+        await RunPathMissionsAsync(cancellationToken);
+        if (options.RelogCheck)
+            await RunSettlerRelogCheckAsync(cancellationToken);
+    }
+
+    private async Task RunSettlerRelogCheckAsync(CancellationToken cancellationToken)
+    {
+        var check = new PathMissionRunReport
+        {
+            MissionId = 0,
+            Path = "settler",
+            Name = "settler relog check",
+            Type = "Relog"
+        };
+        report.Missions.Add(check);
+        currentMissionReport = check;
+
+        string phase = "remember built improvements";
+        bool keepAliveStopped = false;
+        try
+        {
+            if (rememberedSettlerImprovements.Count == 0)
+            {
+                check.Result = "SKIPPED";
+                check.FailedAt = phase;
+                check.Detail = "SKIPPED: the server reported no built Settler improvements before relog";
+                return;
+            }
+
+            IReadOnlyList<SettlerDepotProofTarget> targets = ResolveSettlerDepotProofTargets();
+            string expectedDetail = FormatSettlerImprovements(rememberedSettlerImprovements.Values);
+
+            phase = "clean logout and forced save";
+            await StopKeepAliveAsync();
+            keepAliveStopped = true;
+            await CleanLogoutAndAwaitSaveAsync(cancellationToken);
+
+            phase = "re-enter same character";
+            ResetWorldEntryStateForRelog();
+            reloggedSettlerImprovements.Clear();
+            collectingRelogSettlerImprovements = true;
+            await EnterWorldForRelogAsync(cancellationToken);
+
+            var depotProblems = new List<string>();
+            foreach (SettlerDepotProofTarget target in targets)
+            {
+                phase = $"depot spawn {target.Spawn.Id}";
+                TrackedEntity? depot = await TeleportAndTryFindWithRetryAsync(target.Spawn, cancellationToken);
+                if (depot is null)
+                {
+                    depotProblems.Add($"depot spawn {target.Spawn.Id} creature {target.Build.DepotCreatureId} was not visible");
+                    continue;
+                }
+
+                DateTimeOffset deadline = DateTimeOffset.UtcNow + SettlerRelogDepotStatusTimeout;
+                while (target.Improvements.Any(expected => !reloggedSettlerImprovements.ContainsKey(expected.GroupId)))
+                {
+                    TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+                    if (remaining <= TimeSpan.Zero
+                        || await TryReadWorldPacketAsync(remaining, cancellationToken) is null)
+                        break;
+                }
+
+                uint[] missingAtDepot = target.Improvements
+                    .Where(expected => !reloggedSettlerImprovements.ContainsKey(expected.GroupId))
+                    .Select(expected => expected.GroupId)
+                    .Order()
+                    .ToArray();
+                if (missingAtDepot.Length > 0)
+                    depotProblems.Add($"depot spawn {target.Spawn.Id} returned no status in {SettlerRelogDepotStatusTimeout.TotalSeconds:0} s for group(s) [{string.Join(',', missingAtDepot)}]");
+            }
+
+            phase = "compare tiers";
+            var differences = new List<string>();
+            foreach (SettlerImprovementObservation expected in rememberedSettlerImprovements.Values
+                .OrderBy(value => value.HubId)
+                .ThenBy(value => value.GroupId))
+            {
+                if (!reloggedSettlerImprovements.TryGetValue(expected.GroupId, out SettlerImprovementObservation? received))
+                {
+                    differences.Add($"hub {expected.HubId} group {expected.GroupId}: expected tier {expected.Tier}, received missing");
+                    continue;
+                }
+                if (received.HubId != expected.HubId || received.Tier != expected.Tier)
+                    differences.Add($"hub {expected.HubId} group {expected.GroupId}: expected tier {expected.Tier}, received hub {received.HubId} tier {(received.Tier == 0u ? "inactive" : received.Tier)}");
+            }
+
+            if (differences.Count == 0 && depotProblems.Count == 0)
+            {
+                check.Result = "PASS";
+                check.Detail = $"verified {rememberedSettlerImprovements.Count} built group(s) at {targets.Count} depot(s) after forced-save logout and same-character login: {expectedDetail}";
+            }
+            else
+            {
+                check.Result = "FAIL";
+                check.FailedAt = phase;
+                string comparison = differences.Count == 0
+                    ? $"every remembered group returned with its expected tier ({expectedDetail})"
+                    : string.Join("; ", differences);
+                string navigation = depotProblems.Count == 0 ? "" : $"; depot evidence: {string.Join("; ", depotProblems)}";
+                check.Detail = $"{comparison}{navigation}";
+            }
+        }
+        catch (Exception exception)
+        {
+            check.Result = "FAIL";
+            check.FailedAt = phase;
+            check.Detail = exception is OperationCanceledException && cancellationToken.IsCancellationRequested
+                ? "whole-run budget expired during the relog check"
+                : exception.Message;
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+        }
+        finally
+        {
+            collectingRelogSettlerImprovements = false;
+            check.EndTimestamp = DateTimeOffset.UtcNow;
+            log.Info($"relog check: {check.Result} {check.Detail}");
+            currentMissionReport = null;
+            if (keepAliveStopped && !cancellationToken.IsCancellationRequested && world?.Connected == true)
+                StartKeepAlive(cancellationToken);
+        }
+    }
+
+    private IReadOnlyList<SettlerDepotProofTarget> ResolveSettlerDepotProofTargets()
+    {
+        var located = new List<SettlerDepotProofTarget>();
+        foreach (SettlerImprovementObservation expected in rememberedSettlerImprovements.Values)
+        {
+            (PathMissionDefinition Mission, SettlerBuildDefinition Build) match = pathMissionPlan
+                .Where(mission => mission.SettlerHub?.HubId == expected.HubId)
+                .SelectMany(mission => mission.SettlerHub!.Builds
+                    .Where(build => build.GroupId == expected.GroupId)
+                    .Select(build => (Mission: mission, Build: build)))
+                .OrderBy(candidate => candidate.Build.Tier + 1u == expected.Tier ? 0 : 1)
+                .ThenBy(candidate => candidate.Build.Tier)
+                .FirstOrDefault();
+            if (match.Mission is null || match.Build is null)
+                throw new BotFailureException($"no mission depot definition resolves remembered hub {expected.HubId} group {expected.GroupId} tier {expected.Tier}");
+
+            ushort worldId = checked((ushort)match.Mission.Episode.WorldId);
+            Spawn depotSpawn = SpawnsFor([match.Build.DepotCreatureId], worldId)
+                .OrderBy(spawn => spawn.DistanceSquared(
+                    match.Build.DisplayLocation.Position0,
+                    match.Build.DisplayLocation.Position1,
+                    match.Build.DisplayLocation.Position2))
+                .FirstOrDefault()
+                ?? throw new BotFailureException($"no depot spawn resolves remembered hub {expected.HubId} group {expected.GroupId}, creature {match.Build.DepotCreatureId}, world {worldId}");
+            located.Add(new SettlerDepotProofTarget(depotSpawn, match.Build, match.Mission, [expected]));
+        }
+
+        return located
+            .GroupBy(target => target.Spawn.Id)
+            .Select(group => new SettlerDepotProofTarget(
+                group.First().Spawn,
+                group.First().Build,
+                group.First().Mission,
+                group.SelectMany(target => target.Improvements).DistinctBy(value => value.GroupId).ToArray()))
+            .OrderBy(target => target.Spawn.WorldId)
+            .ThenBy(target => target.Spawn.Id)
+            .ToArray();
+    }
+
+    private async Task CleanLogoutAndAwaitSaveAsync(CancellationToken cancellationToken)
+    {
+        using var saveTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        saveTimeout.CancelAfter(SettlerRelogSaveTimeout);
+        CancellationToken token = saveTimeout.Token;
+        try
+        {
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientLogoutRequest,
+                PacketCodec.ClientLogoutRequest(), token);
+            await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerLogoutUpdate, token);
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientLogoutConfirm,
+                PacketCodec.ClientLogoutConfirm(), token);
+            await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerLogout, token);
+
+            // LogoutManager.Finish invokes Player.Cleanup immediately. Cleanup waits at most 15 seconds for a pending
+            // teleport, then Player.Save disables incoming packet processing until both account and character saves finish.
+            // Sending this request after 16 seconds makes ServerCharacterList an acknowledgement that the forced save ended.
+            await Task.Delay(SettlerRelogSaveGateWait, token);
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCharacterList, [], token);
+            await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerCharacterList, token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && saveTimeout.IsCancellationRequested)
+        {
+            throw new BotFailureException($"clean logout/save acknowledgement exceeded {SettlerRelogSaveTimeout.TotalSeconds:0} s");
+        }
+    }
+
+    private async Task EnterWorldForRelogAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(DefaultStepTimeout);
+        try
+        {
+            await EnterWorldAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
+        {
+            throw new BotFailureException($"same-character re-entry exceeded {DefaultStepTimeout.TotalSeconds:0} s");
+        }
+    }
+
+    private void ResetWorldEntryStateForRelog()
+    {
+        playerGuid = 0u;
+        controlGuid = 0u;
+        currentWorldId = 0;
+        lastPosition = Vector3.Zero;
+        worldLoadPending = false;
+        enteredWorldSent = false;
+        entities.Clear();
+        pathInitialiseReceived = false;
+        activePath = NexusForever.Game.Static.PlayerPath.Path.None;
+        currentPathEpisodeId = 0;
+        pathMissionStates.Clear();
+        inventory.Clear();
+        botDied = false;
+        currentHealth = null;
+        currentMaxHealth = null;
+        playerInCombat = false;
+    }
+
+    private static string FormatSettlerImprovements(IEnumerable<SettlerImprovementObservation> improvements)
+        => string.Join(", ", improvements
+            .OrderBy(value => value.HubId)
+            .ThenBy(value => value.GroupId)
+            .Select(value => $"hub={value.HubId}/group={value.GroupId}/tier={value.Tier}"));
 
     private async Task RunPathMissionsAsync(CancellationToken cancellationToken)
     {
@@ -7580,6 +7828,15 @@ internal sealed class BotRunner
                     TrackPathMission(previous with { Completed = true });
                     break;
                 }
+                case GameMessageOpcode.ServerPathSettlerBuildStatus:
+                    if (options.RelogCheck)
+                        TrackSettlerImprovement(PacketCodec.ParsePathSettlerBuildStatus(packet.Body));
+                    break;
+                case GameMessageOpcode.ServerPathSettlerBuildStatusList:
+                    if (options.RelogCheck)
+                        foreach (SettlerImprovementStatus status in PacketCodec.ParsePathSettlerBuildStatusList(packet.Body))
+                            TrackSettlerImprovement(status);
+                    break;
                 case GameMessageOpcode.ServerPathScientistExperimentationInvoke:
                 {
                     latestExperimentationInvoke = PacketCodec.ParsePathScientistExperimentationInvoke(packet.Body);
@@ -7737,6 +7994,18 @@ internal sealed class BotRunner
         }
         pathMissionStates[status.MissionId] = status;
         log.Info($"path mission {status.MissionId}: complete={status.Completed}, progress={status.Progress}, state={status.State?.ToString() ?? "not-sent"}");
+    }
+
+    private void TrackSettlerImprovement(SettlerImprovementStatus status)
+    {
+        uint tier = status.Tier < 0 ? 0u : checked((uint)status.Tier + 1u);
+        var observation = new SettlerImprovementObservation(status.HubId, status.GroupId, tier);
+        if (collectingRelogSettlerImprovements)
+            reloggedSettlerImprovements[status.GroupId] = observation;
+        else if (tier != 0u)
+            rememberedSettlerImprovements[status.GroupId] = observation;
+
+        log.Info($"settler improvement: hub={status.HubId}, group={status.GroupId}, tier={(tier == 0u ? "inactive" : tier)}, phase={(collectingRelogSettlerImprovements ? "after-relog" : "before-relog")}");
     }
 
     /// <summary>
@@ -7929,16 +8198,17 @@ internal sealed class BotRunner
 
     private void StartKeepAlive(CancellationToken cancellationToken)
     {
-        keepAliveCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        keepAliveCancellation = cancellation;
         keepAliveTask = Task.Run(async () =>
         {
             try
             {
                 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-                while (await timer.WaitForNextTickAsync(keepAliveCancellation.Token))
-                    await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientPregameKeepAlive, [], keepAliveCancellation.Token);
+                while (await timer.WaitForNextTickAsync(cancellation.Token))
+                    await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientPregameKeepAlive, [], cancellation.Token);
             }
-            catch (OperationCanceledException) when (keepAliveCancellation.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
             }
             catch (Exception exception)
@@ -7950,12 +8220,16 @@ internal sealed class BotRunner
 
     private async Task StopKeepAliveAsync()
     {
-        if (keepAliveCancellation is null)
+        CancellationTokenSource? cancellation = keepAliveCancellation;
+        Task? task = keepAliveTask;
+        keepAliveCancellation = null;
+        keepAliveTask = null;
+        if (cancellation is null)
             return;
-        keepAliveCancellation.Cancel();
-        if (keepAliveTask is not null)
-            await keepAliveTask;
-        keepAliveCancellation.Dispose();
+        cancellation.Cancel();
+        if (task is not null)
+            await task;
+        cancellation.Dispose();
     }
 
     private async Task TryCleanupAsync(CancellationToken runCancellation)

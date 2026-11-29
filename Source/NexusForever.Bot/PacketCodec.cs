@@ -80,6 +80,10 @@ internal sealed record PathMissionStatus(
     PathMissionState? State,
     uint GiverUnitId);
 internal sealed record PathEpisodeProgress(ushort EpisodeId, IReadOnlyList<PathMissionStatus> Missions);
+/// <summary>
+/// A Settler improvement tier exactly as the server reports it: zero-based, or -1 when the group is inactive.
+/// </summary>
+internal sealed record SettlerImprovementStatus(ushort HubId, ushort GroupId, int Tier);
 internal sealed record ScientistExperimentationInvoke(uint UnitId, IReadOnlyList<uint> CurrentPattern);
 internal sealed record PathSoldierHoldoutWave(ushort EventId, uint WaveIndex, bool IsBoss);
 internal sealed record PathSoldierHoldoutStatus(
@@ -148,6 +152,8 @@ internal static class PacketCodec
     public static byte[] ClientCharacterSelect(ulong characterId) => Write(writer => writer.Write(characterId));
     public static byte[] ClientEnteredWorld(ushort worldZoneId = 0) => Write(writer => writer.Write(worldZoneId, 15));
     public static byte[] ClientCharacterDelete(ulong characterId) => Write(writer => writer.Write(characterId));
+    public static byte[] ClientLogoutRequest(bool initiated = true) => Write(writer => writer.Write(initiated));
+    public static byte[] ClientLogoutConfirm() => [];
 
     public static byte[] ClientChat(string command, ushort messageId) => Write(writer =>
     {
@@ -621,6 +627,25 @@ internal static class PacketCodec
     public static ushort ParsePathMissionAdvanced(byte[] body)
         => Read(body, reader => reader.ReadUShort(14));
 
+    public static SettlerImprovementStatus ParsePathSettlerBuildStatus(byte[] body) => Read(body, reader =>
+    {
+        ushort hubId = reader.ReadUShort(14);
+        return ReadSettlerImprovementStatus(reader, hubId);
+    });
+
+    public static IReadOnlyList<SettlerImprovementStatus> ParsePathSettlerBuildStatusList(byte[] body) => Read(body, reader =>
+    {
+        ushort hubId = reader.ReadUShort(14);
+        int count = reader.ReadInt();
+        if (count is < 0 or > 16384)
+            throw new InvalidDataException($"Invalid Settler improvement status count {count}.");
+
+        var statuses = new List<SettlerImprovementStatus>(count);
+        for (int i = 0; i < count; i++)
+            statuses.Add(ReadSettlerImprovementStatus(reader, hubId));
+        return statuses;
+    });
+
     // ServerPathScientistExperimentationInvoke.Write: uint UnitId followed by CurrentPattern[4].
     public static ScientistExperimentationInvoke ParsePathScientistExperimentationInvoke(byte[] body)
         => Read(body, reader => new ScientistExperimentationInvoke(
@@ -664,6 +689,8 @@ internal static class PacketCodec
         => Read(body, reader => (reader.ReadUShort(14), reader.ReadEnum<PlayerPathSoldierResult>(32)));
 
     public static byte ParseCharacterDeleteResult(byte[] body) => Read(body, reader => reader.ReadByte(6));
+    public static CharacterSelectResult ParseCharacterSelectFail(byte[] body)
+        => Read(body, reader => reader.ReadEnum<CharacterSelectResult>(3));
 
     public static (uint Position, uint WaitSeconds, bool IsGuest) ParseQueueStatus(byte[] body) => Read(body, reader =>
         (reader.ReadUInt(), reader.ReadUInt(), reader.ReadBit()));
@@ -723,6 +750,15 @@ internal static class PacketCodec
         PathMissionState? state = includeState ? reader.ReadEnum<PathMissionState>(3) : null;
         uint giverUnitId = includeState ? reader.ReadUInt() : 0u;
         return new PathMissionStatus(missionId, completed, progress, stateFlags, state, giverUnitId);
+    }
+
+    private static SettlerImprovementStatus ReadSettlerImprovementStatus(GamePacketReader reader, ushort hubId)
+    {
+        ushort groupId = reader.ReadUShort(14);
+        int tier = reader.ReadInt();
+        _ = reader.ReadUInt(); // remaining time in milliseconds
+        _ = reader.ReadUInt(); // bundle count
+        return new SettlerImprovementStatus(hubId, groupId, tier);
     }
 
     private static InventoryItemInfo ReadInventoryItem(GamePacketReader reader)

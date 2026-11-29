@@ -26,7 +26,8 @@ internal sealed record RunOptions(
     int MaxMinutes,
     string? KeepCharacter = null,
     bool MissionsFirst = false,
-    bool MissionsOnly = false);
+    bool MissionsOnly = false,
+    bool RelogCheck = false);
 
 internal enum BotFaction
 {
@@ -86,7 +87,7 @@ internal static class CliOptions
         Usage:
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
-          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
 
         Path missions of a zone run (--paths 1). The run has one budget, --max-minutes: the quests come first and the
         missions get what is left, each mission 6 minutes at most (settler hub missions 15).
@@ -95,6 +96,8 @@ internal static class CliOptions
           --missions-only 1    only the missions, no quest phase. Before each mission the bot takes the level of the
                                toughest solo enemy the mission has it kill or that is spawned within 150 m of it,
                                plus 3, and gear for that level (no quest phase has levelled it)
+          --relog-check 1      after a Settler mission phase, cleanly log out, re-enter the same character, and verify
+                               that every server-reported built improvement returns at its depot with the same tier
         """;
 
     public static object Parse(string[] args)
@@ -144,7 +147,7 @@ internal static class CliOptions
 
     private static RunOptions ParseRun(Dictionary<string, string> values)
     {
-        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
+        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "relog-check", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
 
         bool hasQuest = values.TryGetValue("quest", out string? questValue);
         bool hasZone = values.TryGetValue("zone", out string? zoneValue);
@@ -274,6 +277,15 @@ internal static class CliOptions
             throw new ArgumentException("--missions-only needs --paths 1.");
         if (missionsOnly && missionsFirst)
             throw new ArgumentException("--missions-only and --missions-first are alternatives.");
+        bool relogCheck = values.TryGetValue("relog-check", out string? relogCheckValue) switch
+        {
+            false => false,
+            true when relogCheckValue is "1" or "true" => true,
+            true when relogCheckValue is "0" or "false" => false,
+            _ => throw new ArgumentException("--relog-check must be 0 or 1.")
+        };
+        if (relogCheck && (!paths || path != BotPath.Settler))
+            throw new ArgumentException("--relog-check 1 needs --paths 1 and --path settler.");
 
         return new RunOptions(
             questIds,
@@ -297,7 +309,8 @@ internal static class CliOptions
             maxMinutes,
             values.TryGetValue("keep-character", out string? keepCharacter) && !string.IsNullOrWhiteSpace(keepCharacter) ? keepCharacter.Trim() : null,
             missionsFirst,
-            missionsOnly);
+            missionsOnly,
+            relogCheck);
     }
 
     private static Dictionary<string, string> ParsePairs(string[] args)
