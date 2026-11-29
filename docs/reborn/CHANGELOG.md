@@ -2,6 +2,14 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-11-28, batch 10
+
+Not deployed or run against a server. No server behaviour, world data or group-content rule changed.
+
+- **Northern Wilds novice runs keep the arkship tutorial in scope.** The bot no longer rejects an out-of-family EnterZone objective when that objective's WorldLocation2 row is in the character's creation world. This admits the arkship simulation zones in world 3460 already visited by a novice-start run, unblocking quests 10525, 10540 and 10520 and their dependent quests 10519, 10528 and 9112. Content in class-instance or other zone worlds remains skipped.
+- **The bot reads ObjectId-bearing Level prerequisites like the server.** A Level row with a nonzero ObjectId is treated as met, matching `PrerequisiteCheckLevel`; this removes the false level-at-most-1 skips on quests 3479, 10100, 10101 and 8944 while leaving ordinary player-level prerequisites unchanged.
+- **The nightly alerts on every loss of a previous PASS.** PASS to SKIPPED and PASS to UNFINISHED now join PASS to FAIL as regressions, and each quest regression in the push includes the quest id, name, new result and bot reason. New group-content or bot-limit skips that never passed do not alert. Batch 9's SERVER DOWN paths are unchanged.
+
 ## 2026-11-27, Galeras batch 9
 
 Not deployed or run against a server. No game/client protocol semantics or group-content rules changed.

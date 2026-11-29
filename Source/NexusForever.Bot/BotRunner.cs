@@ -125,6 +125,7 @@ internal sealed class BotRunner
     private ulong characterId;
     private uint playerGuid;
     private uint controlGuid;
+    private ushort creationWorldId;
     private ushort currentWorldId;
     private Vector3 lastPosition;
     private ushort questWorldId;
@@ -644,6 +645,7 @@ internal sealed class BotRunner
                 throw new BotFailureException("character creation returned character id 0");
 
             characterId = result.CharacterId;
+            creationWorldId = checked((ushort)result.WorldId);
             return $"{report.CharacterName}; character {characterId}; path {options.Path}; creation {creation.Id} ({creation.CharacterCreationStartEnum}); world {result.WorldId}";
         }
 
@@ -2745,14 +2747,18 @@ internal sealed class BotRunner
         ushort? homeWorld = receiver is null ? null : checked((ushort)receiver.WorldId);
         foreach (QuestObjectiveDefinition objective in definition.Objectives)
         {
-            // an EnterZone objective naming a zone outside the run zone's family is an instance or another zone (the class
-            // training instances: Support Training enters zone 4819 of world 3406 through a portal in Algoroc)
+            WorldLocation2Entry? location = objective.WorldLocationId == 0u
+                ? null
+                : RequireGameData().TryGetWorldLocation(objective.WorldLocationId);
+            // An EnterZone objective outside the run zone's family is other-zone content unless its own location is in the
+            // character's creation world. That admits the arkship simulation stages already visited by a novice-start run,
+            // but not a class instance or another zone's content in any other world.
             if (objective.Type == QuestObjectiveType.EnterZone && objective.Data != 0u && options.ZoneId is uint runZone
-                && !RequireGameData().ZoneFamily(runZone).Contains(objective.Data) && !RequireGameData().ZoneFamily(objective.Data).Contains(runZone))
+                && !RequireGameData().ZoneFamily(runZone).Contains(objective.Data) && !RequireGameData().ZoneFamily(objective.Data).Contains(runZone)
+                && (location is null || location.WorldId != creationWorldId))
                 return $"enters zone {objective.Data} outside zone {runZone} (objective {objective.Index}); instance or other zone content";
             if (objective.Type is not (QuestObjectiveType.EnterZone or QuestObjectiveType.EnterArea) || objective.WorldLocationId == 0u)
                 continue;
-            WorldLocation2Entry? location = RequireGameData().TryGetWorldLocation(objective.WorldLocationId);
             if (location is null)
                 continue;
             ushort world = checked((ushort)location.WorldId);

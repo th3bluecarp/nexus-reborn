@@ -978,7 +978,8 @@ internal sealed class BotGameData
                     case PrerequisiteType.None:
                         continue;
                     case PrerequisiteType.Level:
-                        met = Compare(context.Level, comparison, value);
+                        // The server treats Level rows carrying an ObjectId as a different, unknown check that is met.
+                        met = objectId != 0u || Compare(context.Level, comparison, value);
                         if (!met)
                             reasons.Add($"level must be {Describe(comparison, value)}, character is {context.Level}");
                         break;
