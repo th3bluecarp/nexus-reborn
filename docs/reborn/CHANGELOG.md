@@ -2,6 +2,13 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-11-29, Batch 13
+
+Not deployed, committed or run against a server. Build and generated-data checks only; study and handoff evidence are in `specs/b13-report.md`.
+
+- **Ordinary NPC health gets its stamina share.** Default max health is now independently multiplied level BaseHealth plus `Realm:CreatureStaminaHealthFactor` (default 14) times independently multiplied level Stamina. A value of 0 restores the old formula. Client/template, creature-info and spawn BaseHealth overrides still win, and a captured spawn Health raises that NPC to the captured value when it is higher than the computed one (a lower capture is treated as a wounded creature and ignored). The Soldier holdout boss fitter uses the same two-term formula and solves only its BaseHealth difficulty multiplier when fitting a boss to time. Players, pets, vehicles, doors and non-NPC entity types, the regeneration algorithm, outgoing creature damage and XP are unchanged; percentage regeneration restores more absolute HP because MaxHealth is larger.
+- **Archive ordinary loot is at most one item per kill.** `data/loot.sql` now makes one 65% roll per ordinary archive table and chooses one item by its recorded drop-count weight. Only sentinel-marked generated groups use the new weighted selector, preserving all old group semantics. Conditional quest-only rows retain their existing condition and probability; hand-authored guaranteed/quest-starter data and other loot id ranges are untouched. Reapplying loot.sql safely deletes and rebuilds its own 1000000-1999999 range.
+
 ## 2026-11-29, Batch 12
 
 Deployed to the test server on 2026-11-29 12:03 (branch b12, 7167a399): the migration `20261129090000_SettlerImprovements` applied and all server logs were clean. Proof the same day with the test bot (zone 35, Settler, `RELOG_CHECK=1`): 4 of 4 Settler missions passed and, after a clean logout and login with the same character, all 9 built improvement groups at 3 depots came back with the same tier. Not yet checked with a real client.

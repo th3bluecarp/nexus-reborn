@@ -9,6 +9,9 @@ namespace NexusForever.Game.Loot.Generate
 {
     public class LootGroup : ILootGroup
     {
+        // condition is ignored for conditionType None. This sentinel opts only newly generated archive groups into weighted single selection.
+        private const uint WeightedSingleSelection = uint.MaxValue;
+
         public ulong Id { get; private set; }
         public float Probability { get; private set; }
         public uint MinCount { get; private set; }
@@ -89,6 +92,12 @@ namespace NexusForever.Game.Loot.Generate
             if (eligiblePlayers.Count == 0)
                 return;
 
+            if (ConditionType == LootConditionType.None && Condition == WeightedSingleSelection && MinCount == 1u && MaxCount == 1u)
+            {
+                GenerateWeightedSingleLoot(lootBuilder, eligiblePlayers);
+                return;
+            }
+
             List<ILootGenerator> eligibleLootGenerators = lootGenerators
                 .Where(g => g.CanGenerateLoot())
                 .ToList();
@@ -119,6 +128,24 @@ namespace NexusForever.Game.Loot.Generate
 
             foreach (ILootGenerator lootGenerator in eligibleLootGenerators)
                 lootGenerator.GenerateLoot(lootBuilder, eligiblePlayers);
+        }
+
+        private void GenerateWeightedSingleLoot(ILootBuilder lootBuilder, List<IPlayer> eligiblePlayers)
+        {
+            double totalWeight = lootGenerators.Where(g => g.Probability > 0f).Sum(g => (double)g.Probability);
+            if (totalWeight <= 0d)
+                return;
+
+            double roll = Random.Shared.NextDouble() * totalWeight;
+            foreach (ILootGenerator lootGenerator in lootGenerators.Where(g => g.Probability > 0f))
+            {
+                roll -= lootGenerator.Probability;
+                if (roll >= 0d)
+                    continue;
+
+                lootGenerator.GenerateLoot(lootBuilder, eligiblePlayers);
+                return;
+            }
         }
 
         private List<IPlayer> GetEligiblePlayers(IEnumerable<IPlayer> players)

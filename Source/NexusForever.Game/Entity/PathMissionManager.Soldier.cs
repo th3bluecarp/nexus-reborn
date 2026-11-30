@@ -660,11 +660,11 @@ namespace NexusForever.Game.Entity
                 if (unranked <= 0f)
                     continue;
 
-                float primeHealth = unranked * boss.DifficultyEntry.UnitPropertyMultiplier[(uint)Property.BaseHealth];
+                float primeHealth = HoldoutCreatureHealth(boss, boss.DifficultyEntry);
                 float ownHealth = HoldoutCreatureHealth(boss, ownRanks[i]);
                 float ceiling = ownHealth > 0f ? Math.Min(primeHealth, HoldoutBossSoloRegulars * ownHealth) : primeHealth;
                 float floor = Math.Max(
-                    superior != null ? unranked * superior.UnitPropertyMultiplier[(uint)Property.BaseHealth] : 0f,
+                    superior != null ? HoldoutCreatureHealth(boss, superior) : 0f,
                     HoldoutBossFloorRegular * regularHealth.DefaultIfEmpty(0f).Max());
                 float health = (float)Math.Clamp(share, Math.Min(floor, ceiling), ceiling);
 
@@ -677,15 +677,15 @@ namespace NexusForever.Game.Entity
                     continue;
                 }
 
-                boss.SetDifficultyEntryOverride(WithHealthMultiplier(boss.DifficultyEntry, health / unranked));
+                boss.SetDifficultyEntryOverride(WithHealthMultiplier(boss.DifficultyEntry, HoldoutBaseHealthMultiplier(boss, boss.DifficultyEntry, health)));
                 holdoutLog.Info($"M{current.Mission.Entry.Id} boss {boss.Entry.Id} health fitted to one soldier and the time left: {health:0} ({numbers})"
                     + (pace > 0d ? $", boss wave about {(otherHealth + health * raised.Count) / pace:0} s at that pace" : ""));
             }
         }
 
         /// <summary>
-        /// Max health a creature spawns with, the way <see cref="NonPlayerEntity"/> works it out: the level's base health times the archetype,
-        /// rank (<paramref name="difficulty"/>, none for the health without a rank) and tier multipliers, unless a fixed health property replaces it.
+        /// Max health a creature spawns with, the way <see cref="NonPlayerEntity"/> works it out: independently multiplied level base health plus
+        /// configured stamina health, using <paramref name="difficulty"/> as the rank (or no rank), unless a fixed health property replaces it.
         /// </summary>
         private static float HoldoutCreatureHealth(ICreatureInfo info, Creature2DifficultyEntry difficulty)
         {
@@ -697,12 +697,34 @@ namespace NexusForever.Game.Entity
             if (level == null)
                 return 0f;
 
-            const uint index = (uint)Property.BaseHealth;
-            float health = level.UnitPropertyValue[index];
-            health *= info.ArcheTypeEntry?.UnitPropertyMultiplier[index] ?? 1f;
-            health *= difficulty?.UnitPropertyMultiplier[index] ?? 1f;
-            health *= info.TierEntry?.UnitPropertyMultiplier[index] ?? 1f;
+            float health = NonPlayerEntity.ApplyCreatureMultipliers(
+                level.UnitPropertyValue[(uint)Property.BaseHealth], info, difficulty, Property.BaseHealth);
+            float factor = NonPlayerEntity.CreatureStaminaHealthFactor;
+            if (factor > 0f)
+                health += factor * NonPlayerEntity.ApplyCreatureMultipliers(
+                    level.UnitPropertyValue[(uint)Property.Stamina], info, difficulty, Property.Stamina);
             return health;
+        }
+
+        /// <summary>
+        /// Solve the BaseHealth difficulty multiplier that gives <paramref name="targetHealth"/> while preserving the difficulty row's
+        /// independently multiplied stamina contribution.
+        /// </summary>
+        private static float HoldoutBaseHealthMultiplier(ICreatureInfo info, Creature2DifficultyEntry difficulty, float targetHealth)
+        {
+            CreatureLevelEntry level = GameTableManager.Instance.CreatureLevel.GetEntry(info.GetLevel());
+            if (level == null)
+                return difficulty.UnitPropertyMultiplier[(uint)Property.BaseHealth];
+
+            float baseWithoutDifficulty = level.UnitPropertyValue[(uint)Property.BaseHealth]
+                * (info.ArcheTypeEntry?.UnitPropertyMultiplier[(uint)Property.BaseHealth] ?? 1f)
+                * (info.TierEntry?.UnitPropertyMultiplier[(uint)Property.BaseHealth] ?? 1f);
+            if (baseWithoutDifficulty <= 0f)
+                return difficulty.UnitPropertyMultiplier[(uint)Property.BaseHealth];
+
+            float staminaHealth = NonPlayerEntity.CreatureStaminaHealthFactor * NonPlayerEntity.ApplyCreatureMultipliers(
+                level.UnitPropertyValue[(uint)Property.Stamina], info, difficulty, Property.Stamina);
+            return Math.Max((targetHealth - staminaHealth) / baseWithoutDifficulty, 0f);
         }
 
         /// <summary>

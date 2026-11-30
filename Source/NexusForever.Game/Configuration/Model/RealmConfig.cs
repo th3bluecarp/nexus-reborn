@@ -15,6 +15,12 @@ namespace NexusForever.Game.Configuration.Model
         /// JSON file of observed creature combat spells (see CreatureSpellCatalog for the format), optional.
         /// </summary>
         public string CreatureSpellsPath { get; set; }
+
+        /// <summary>
+        /// Health contributed by each point of a non-player creature's level stamina. Set to 0 to use the old base-health-only formula.
+        /// </summary>
+        public float CreatureStaminaHealthFactor { get; set; } = 14f;
+
         public ushort RealmId { get; set; }
         public string MessageOfTheDay { get; set; }
         public uint LengthOfInGameDay { get; set; }
