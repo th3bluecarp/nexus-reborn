@@ -72,6 +72,21 @@ internal sealed class EntityTracker
         return entity with { Position = CalculatePathPosition(path) };
     }
 
+    /// <summary>
+    /// Stops running a repeating route (a cyclic or back-and-forth path or spline) on by the local clock for
+    /// <paramref name="guid"/>: <see cref="Get"/> then returns the last position the server itself sent (entity create or movement
+    /// command) until its next movement command. The local run ignores node delays, so on a patrol it leaves the creature
+    /// behind: zone 13 guid 692 was followed around its 60 m route for 350 s and never hit. False when no such route is tracked.
+    /// </summary>
+    public bool StopRouteExtrapolation(uint guid)
+    {
+        if (!positionPaths.TryGetValue(guid, out TrackedPositionPath? path)
+            || path.Mode is not (SplineMode.Cyclic or SplineMode.CyclicReverse or SplineMode.BackAndForth or SplineMode.BackAndForthReverse))
+            return false;
+        positionPaths.Remove(guid);
+        return true;
+    }
+
     public void MarkDead(uint guid)
     {
         if (entities.TryGetValue(guid, out TrackedEntity? entity))

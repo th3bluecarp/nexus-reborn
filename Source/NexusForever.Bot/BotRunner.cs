@@ -205,6 +205,20 @@ internal sealed class BotRunner
     private uint? pendingCombatServerId;
     private bool combatTargetDestroyed;
     private bool combatTargetConfirmedDead;
+    // fights that never reach their target (run 20261129-230000-zone13: guid 196 creature 20992 for 298 s, guid 692 creature
+    // 21534 for 350 s, no hit, two deaths): the tracker ran a patrol route on by its own clock and the bot followed that
+    // point around the route while the creature was somewhere else. See the checks at the top of the fight loop
+    private static readonly TimeSpan FightNoHitRepositionAfter = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan FightRepositionInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FightNoHitGiveUpAfter = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan FightYieldToAttackerAfter = TimeSpan.FromSeconds(20);
+    private const float FightRepositionDistance = 5f;
+    private const int FightNoHitRepositionCasts = 3;
+    // the last damage result of the bot on its fight target, and the last one that took health or shield; null before the first
+    private DateTimeOffset? combatLastOwnHitAt;
+    private DateTimeOffset? combatLastOwnDamageAt;
+    // why the fight loop left an unfinished fight early, for the fight summary; null otherwise
+    private string? combatGiveUpReason;
     private DateTimeOffset nextCombatCastAllowedAt;
     private CancellationTokenSource? keepAliveCancellation;
     private Task? keepAliveTask;
@@ -5671,8 +5685,10 @@ internal sealed class BotRunner
                     PacketCodec.ClientEntitySelect(entity.Guid), cancellationToken);
 
                 uint before = GetRawProgress(objective.Index);
+                // yieldToAttackers: a target that loses nothing for 20 s while something else hits the bot is left unfinished,
+                // and the attacker step at the top of this loop takes what is hitting the bot next
                 bool targetFinished = await FightUntilProgressAsync(
-                    objective.Index, before, entity.Guid, cancellationToken);
+                    objective.Index, before, entity.Guid, cancellationToken, yieldToAttackers: true);
                 if (targetFinished)
                 {
                     finishedTargetGuids.Add(entity.Guid);
@@ -5934,13 +5950,14 @@ internal sealed class BotRunner
             .First();
     }
 
-    private Task<bool> FightUntilProgressAsync(int objectiveIndex, uint before, uint targetGuid, CancellationToken cancellationToken)
+    private Task<bool> FightUntilProgressAsync(int objectiveIndex, uint before, uint targetGuid, CancellationToken cancellationToken, bool yieldToAttackers = false)
         => FightUntilCombatGoalAsync(
             objectiveIndex,
             before,
             targetGuid,
             lootCorpse: true,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            yieldToAttackers: yieldToAttackers);
 
     private Task<bool> FightUntilDeathAsync(
         uint targetGuid,
@@ -6147,7 +6164,8 @@ internal sealed class BotRunner
         uint before,
         uint targetGuid,
         bool lootCorpse,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool yieldToAttackers = false)
     {
         if (!await RecoverHealthBeforeFightAsync(targetGuid, cancellationToken))
             return false;
@@ -6158,6 +6176,12 @@ internal sealed class BotRunner
             ushort[] slots = GetCombatSlots();
             int slotCursor = 0;
             CombatFacing facing = await FaceCombatTargetAsync(targetGuid, true, cancellationToken);
+            // casts that started or were refused for range or sight, in all and at the last hit or reposition
+            int castsTried = 0;
+            int castsTriedAtMark = 0;
+            DateTimeOffset noHitMark = combatStartedAt;
+            DateTimeOffset lastRepositionAt = DateTimeOffset.MinValue;
+            int repositions = 0;
 
             while (true)
             {
@@ -6172,6 +6196,74 @@ internal sealed class BotRunner
                 {
                     targetFinished = combatTargetConfirmedDead;
                     return true;
+                }
+
+                if (activeHoldoutEventId is null)
+                {
+                    DateTimeOffset checkNow = DateTimeOffset.UtcNow;
+                    if (combatLastOwnHitAt is DateTimeOffset lastHit && lastHit > noHitMark)
+                    {
+                        noHitMark = lastHit;
+                        castsTriedAtMark = castsTried;
+                    }
+
+                    // not one hit in a minute: the fight is not happening (guid 692 took 350 s and two deaths this way). Leave
+                    // it unfinished, the caller goes on by its own rules as after any unfinished fight
+                    if (combatLastOwnHitAt is null && checkNow - combatStartedAt >= FightNoHitGiveUpAfter)
+                    {
+                        combatGiveUpReason = FormattableString.Invariant(
+                            $"no hit on the target in {(checkNow - combatStartedAt).TotalSeconds:0} s ({castsTried} cast(s) tried, {repositions} reposition(s))");
+                        log.Info($"fight given up: target guid={targetGuid}, {combatGiveUpReason}");
+                        return false;
+                    }
+
+                    // something else is hitting the bot and the target has lost nothing for 20 s: end this fight unfinished so
+                    // the kill objective's own rule (what is hitting the bot comes before a new target) takes the attacker next
+                    if (yieldToAttackers && checkNow - (combatLastOwnDamageAt ?? combatStartedAt) >= FightYieldToAttackerAfter)
+                    {
+                        HashSet<uint> others = SnapshotAttackersOnBot();
+                        others.Remove(targetGuid);
+                        if (FindAttackerOnBot(others) is TrackedEntity other)
+                        {
+                            combatGiveUpReason = FormattableString.Invariant(
+                                $"guid {other.Guid} creature {other.CreatureId} is hitting the bot and the target lost nothing for {(checkNow - (combatLastOwnDamageAt ?? combatStartedAt)).TotalSeconds:0} s");
+                            log.Info($"fight given up: target guid={targetGuid}, {combatGiveUpReason}");
+                            return false;
+                        }
+                    }
+
+                    // the target is out of reach, or casts go out and nothing lands: go to it again as the first approach does
+                    // (TryApproachVisibleCombatTargetAsync: !tele next to the tracked position, select, face)
+                    if (checkNow - lastRepositionAt >= FightRepositionInterval
+                        && entities.Get(targetGuid)?.Position is Vector3 trackedPosition)
+                    {
+                        bool outOfReach = Vector3.Distance(lastPosition, trackedPosition) > FightRepositionDistance;
+                        bool noHit = castsTried - castsTriedAtMark >= FightNoHitRepositionCasts
+                            && checkNow - noHitMark >= FightNoHitRepositionAfter;
+                        if (outOfReach || noHit)
+                        {
+                            // the facing step keeps the bot 2 m from the tracked position, so no hit there means the tracked
+                            // position is wrong: a repeating route the tracker runs on by its own clock (node delays ignored)
+                            // is dropped for the last position the server itself sent, until its next movement command
+                            bool routeDropped = noHit && !outOfReach && entities.StopRouteExtrapolation(targetGuid);
+                            Vector3 destination = entities.Get(targetGuid)?.Position ?? trackedPosition;
+                            repositions++;
+                            log.Info(FormattableString.Invariant(
+                                $"fight reposition: target guid={targetGuid} moved to {Vector3.Distance(lastPosition, destination):0.0} m{(noHit ? FormattableString.Invariant($", no hit for {(checkNow - noHitMark).TotalSeconds:0} s in {castsTried - castsTriedAtMark} cast(s)") : "")}{(routeDropped ? ", its extrapolated route is dropped for the last position the server sent" : "")}; teleporting to it ({repositions})"));
+                            await SendTeleportAsync(PacketCodec.TeleportCommand(destination), false, cancellationToken);
+                            lastPosition = new Vector3(destination.X + 2f, destination.Y, destination.Z + 2f);
+                            lastRepositionAt = DateTimeOffset.UtcNow;
+                            noHitMark = lastRepositionAt;
+                            castsTriedAtMark = castsTried;
+                            if (combatTargetDestroyed)
+                                continue;
+                            // the teleport command cleared the selection (SendCheatAsync)
+                            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntitySelect,
+                                PacketCodec.ClientEntitySelect(targetGuid), cancellationToken);
+                            facing = await FaceCombatTargetAsync(targetGuid, true, cancellationToken);
+                            continue;
+                        }
+                    }
                 }
 
                 TimeSpan globalWait = nextCombatCastAllowedAt - DateTimeOffset.UtcNow;
@@ -6246,6 +6338,7 @@ internal sealed class BotRunner
                     DateTimeOffset afterGlobalCooldown = DateTimeOffset.UtcNow + GlobalCooldownWait;
                     if (afterGlobalCooldown > nextCombatCastAllowedAt)
                         nextCombatCastAllowedAt = afterGlobalCooldown;
+                    castsTried++;
                     log.Info($"combat slot {bagIndex}: own spell started; next cast after the global cooldown");
                     continue;
                 }
@@ -6293,6 +6386,7 @@ internal sealed class BotRunner
                     default:
                         if (IsInvalidCombatTargetResult(castResult.Result))
                         {
+                            castsTried++;
                             log.Info($"combat slot {bagIndex}: {castResult.Result}; reselecting target {targetGuid}");
                             await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntitySelect,
                                 PacketCodec.ClientEntitySelect(targetGuid), cancellationToken);
@@ -6486,6 +6580,9 @@ internal sealed class BotRunner
         combatFirstEnemyActionMs = null;
         combatTargetDestroyed = false;
         combatTargetConfirmedDead = false;
+        combatLastOwnHitAt = null;
+        combatLastOwnDamageAt = null;
+        combatGiveUpReason = null;
         combatLoot.Clear();
     }
 
@@ -6570,7 +6667,7 @@ internal sealed class BotRunner
                     .Select(pair => FormattableString.Invariant(
                         $"creature {pair.Key.CreatureId} spell {pair.Key.Spell4Id}: {pair.Value.Casts} cast(s), {pair.Value.Hits} hit(s), {pair.Value.Health} health + {pair.Value.Shield} shield, largest {pair.Value.LargestHit}")));
             log.Info(FormattableString.Invariant(
-                $"fight summary: target guid {targetGuid} creature {target?.CreatureId.ToString() ?? "?"} level {target?.Level?.ToString() ?? "?"}, {seconds:0.0} s, finished {targetFinished}; target health {combatTargetStartHealth?.ToString() ?? "?"} -> {target?.Health?.ToString() ?? "?"} of {target?.MaxHealth?.ToString() ?? "?"}, rose {combatTargetHealthGains} time(s) by {combatTargetHealthGained}; bot level {currentLevel} dealt {dealt} in {hits} hit(s) ({dealt / seconds:0.0}/s) [{ownSpells}]; bot took {combatDamageTaken} health + {combatShieldTaken} shield, health {currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"}, shield {currentShield?.ToString() ?? "?"}; enemy spells [{enemySpells}]"));
+                $"fight summary: target guid {targetGuid} creature {target?.CreatureId.ToString() ?? "?"} level {target?.Level?.ToString() ?? "?"}, {seconds:0.0} s, finished {targetFinished}; target health {combatTargetStartHealth?.ToString() ?? "?"} -> {target?.Health?.ToString() ?? "?"} of {target?.MaxHealth?.ToString() ?? "?"}, rose {combatTargetHealthGains} time(s) by {combatTargetHealthGained}; bot level {currentLevel} dealt {dealt} in {hits} hit(s) ({dealt / seconds:0.0}/s) [{ownSpells}]; bot took {combatDamageTaken} health + {combatShieldTaken} shield, health {currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"}, shield {currentShield?.ToString() ?? "?"}; enemy spells [{enemySpells}]{(combatGiveUpReason is null ? "" : $"; gave up: {combatGiveUpReason}")}"));
         }
         catch (Exception exception)
         {
@@ -6641,6 +6738,9 @@ internal sealed class BotRunner
                 {
                     (uint Hits, uint Damage) own = combatOwnSpells.GetValueOrDefault(cast.Spell4Id);
                     combatOwnSpells[cast.Spell4Id] = (own.Hits + 1u, own.Damage + damage);
+                    combatLastOwnHitAt = DateTimeOffset.UtcNow;
+                    if (damage > 0u)
+                        combatLastOwnDamageAt = combatLastOwnHitAt;
                 }
             }
         }
@@ -7668,6 +7768,13 @@ internal sealed class BotRunner
                         // a target that heals or resets to full (CombatAI.Reset when its threat list empties) shows here
                         combatTargetHealthGains++;
                         combatTargetHealthGained += health - targetHealthBefore;
+                    }
+                    if (unitId == combatTargetGuid && unitId != playerGuid
+                        && entities.Get(unitId)?.Health is uint targetHealthWas && health < targetHealthWas)
+                    {
+                        // the target lost health: the fight is happening whatever the damage results said (see the no-hit checks)
+                        combatLastOwnHitAt = DateTimeOffset.UtcNow;
+                        combatLastOwnDamageAt = combatLastOwnHitAt;
                     }
                     entities.UpdateHealth(unitId, health);
                     if (unitId == playerGuid)
