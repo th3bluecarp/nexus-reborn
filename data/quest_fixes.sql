@@ -68,8 +68,11 @@ INSERT INTO `entity_stats` (`Id`,`Stat`,`Value`) VALUES (1300017,0,1578),(130001
 -- Doom's Sting (6630) starts from the Doomsting Stinger (item 17621), which Jabbithole saw drop from Doomsting (creature 30321, a [BAM])
 -- at 9.71% among that monster's other loot. The world database spawns one Doomsting in Celestion (entity 4826), so a bot run killed it
 -- once in 14 minutes of waiting for respawns and never saw the stinger. The named monster drops its quest item every time (2026-11-04).
--- loot.sql reloads reset this row: run this file after it.
-UPDATE `loot_item` SET `probability` = 100 WHERE `id` = 1000524 AND `staticId` = 17621;
+-- loot.sql reloads reset this: run this file after it. Since batch 13 the generated ordinary items sit in a weighted
+-- one-item child group, so the stinger is taken out of that group and put on the root as its own guaranteed row.
+DELETE FROM `loot_item` WHERE `staticId` = 17621 AND `id` IN (SELECT `id` FROM `loot_group` WHERE `parentId` = 1000524);
+DELETE FROM `loot_item` WHERE `id` = 1000524 AND `type` = 0 AND `staticId` = 17621;
+INSERT INTO `loot_item` (`id`,`type`,`staticId`,`probability`,`minCount`,`maxCount`,`comment`) VALUES (1000524,0,17621,100,1,1,'Doomsting Stinger quest starter');
 
 -- Unlikely Heroes (4944): the three named recruits in muster target group 1892 have no world-51 spawns.
 -- Placed around the quest's muster marker (WorldLocation2 13911) on the Thayd plaza floor. Area, display, outfit,
