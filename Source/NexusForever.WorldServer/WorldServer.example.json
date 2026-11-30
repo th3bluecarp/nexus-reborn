@@ -32,6 +32,7 @@
     },
     "Realm": {
         "CreatureStaminaHealthFactor": 14,
+        "CreatureOverridesOnDatabaseSpawns": true,
         "Map": {
             "MapPath": "map",
             "PrecacheBaseMaps": [

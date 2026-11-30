@@ -8,10 +8,16 @@ namespace NexusForever.Game.Entity.Creature
         public Property Property { get; private set; }
         public float Value { get; private set; }
 
-        public void Initialise(Property property, float value)
+        /// <summary>
+        /// True when the value comes from the client's Creature2OverrideProperties table, false when it is our own world creature_info_property row.
+        /// </summary>
+        public bool IsClient { get; private set; }
+
+        public void Initialise(Property property, float value, bool isClient = false)
         {
             Property = property;
             Value    = value;
+            IsClient = isClient;
         }
     }
 }

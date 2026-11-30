@@ -649,7 +649,7 @@ namespace NexusForever.Game.Entity
                 if (infos[i] is not ICreatureInfoOverride boss || boss.DifficultyEntry?.UnitPropertyMultiplier == null)
                     continue;
 
-                // a fixed health property replaces the rank multiplier altogether, there is nothing to scale
+                // a BaseHealth override takes no rank multiplier (client: the base part raw, world: the whole health), there is nothing to scale
                 if (boss.GetPropertyOverrides().Any(p => p.Property == Property.BaseHealth))
                 {
                     holdoutLog.Info($"M{current.Mission.Entry.Id} boss {boss.Entry.Id} has a fixed health property, health not fitted to the time left");
@@ -685,15 +685,23 @@ namespace NexusForever.Game.Entity
 
         /// <summary>
         /// Max health a creature spawns with, the way <see cref="NonPlayerEntity"/> works it out: independently multiplied level base health plus
-        /// configured stamina health, using <paramref name="difficulty"/> as the rank (or no rank), unless a fixed health property replaces it.
+        /// configured stamina health, using <paramref name="difficulty"/> as the rank (or no rank). A client BaseHealth or Stamina override
+        /// replaces its own part raw, any other fixed health property replaces everything.
         /// </summary>
         private static float HoldoutCreatureHealth(ICreatureInfo info, Creature2DifficultyEntry difficulty)
         {
+            CreatureLevelEntry level = GameTableManager.Instance.CreatureLevel.GetEntry(info.GetLevel());
+            float? clientHealth = level != null
+                ? NonPlayerEntity.ClientOverrideHealth(info.GetPropertyOverrides(), info, difficulty,
+                    level.UnitPropertyValue[(uint)Property.BaseHealth], level.UnitPropertyValue[(uint)Property.Stamina])
+                : null;
+            if (clientHealth.HasValue)
+                return clientHealth.Value;
+
             ICreatureInfoProperty fixedHealth = info.GetPropertyOverrides().FirstOrDefault(p => p.Property == Property.BaseHealth);
             if (fixedHealth != null)
                 return fixedHealth.Value;
 
-            CreatureLevelEntry level = GameTableManager.Instance.CreatureLevel.GetEntry(info.GetLevel());
             if (level == null)
                 return 0f;
 
@@ -722,8 +730,8 @@ namespace NexusForever.Game.Entity
             if (baseWithoutDifficulty <= 0f)
                 return difficulty.UnitPropertyMultiplier[(uint)Property.BaseHealth];
 
-            float staminaHealth = NonPlayerEntity.CreatureStaminaHealthFactor * NonPlayerEntity.ApplyCreatureMultipliers(
-                level.UnitPropertyValue[(uint)Property.Stamina], info, difficulty, Property.Stamina);
+            float staminaHealth = NonPlayerEntity.CreatureStaminaHealthFactor * NonPlayerEntity.HealthStamina(
+                info.GetPropertyOverrides(), info, difficulty, level.UnitPropertyValue[(uint)Property.Stamina]);
             return Math.Max((targetHealth - staminaHealth) / baseWithoutDifficulty, 0f);
         }
 

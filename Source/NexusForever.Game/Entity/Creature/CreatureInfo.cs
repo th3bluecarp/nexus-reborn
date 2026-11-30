@@ -76,7 +76,7 @@ namespace NexusForever.Game.Entity.Creature
                 .Where(x => x.Creature2Id == Entry.Id))
             {
                 ICreatureInfoProperty templateProperty = creatureInfoPropertyFactory.Resolve();
-                templateProperty.Initialise(entry.UnitPropertyIndex, entry.UnitPropertyValue);
+                templateProperty.Initialise(entry.UnitPropertyIndex, entry.UnitPropertyValue, true);
                 propertyBuilder.Add(entry.UnitPropertyIndex, templateProperty);
             }
 
@@ -84,7 +84,7 @@ namespace NexusForever.Game.Entity.Creature
             {
                 ICreatureInfoProperty templateProperty = creatureInfoPropertyFactory.Resolve();
                 templateProperty.Initialise(propertyModel.Property, propertyModel.Value);
-                // deliberately override the property from game table if it exists
+                // deliberately override the property from game table if it exists (the world row is not marked as a client value)
                 propertyBuilder[templateProperty.Property] = templateProperty;
             }
 

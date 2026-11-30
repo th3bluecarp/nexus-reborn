@@ -61,6 +61,23 @@ namespace NexusForever.Game.Entity
             }
         }
 
+        /// <summary>
+        /// Apply the creature's own property overrides, then give an ordinary NPC the health its client overrides stand for.
+        /// </summary>
+        protected override void ApplyCreaturePropertyOverrides(IEnumerable<ICreatureInfoProperty> overrides)
+        {
+            base.ApplyCreaturePropertyOverrides(overrides);
+
+            // AiTurrets and other entity types that reuse this class keep the plain rule: a BaseHealth override is the whole health.
+            if (Type != EntityType.NonPlayer)
+                return;
+
+            float? health = ClientOverrideHealth(overrides, CreatureInfo, CreatureInfo.DifficultyEntry,
+                base.CalculateDefaultProperty(Property.BaseHealth), base.CalculateDefaultProperty(Property.Stamina));
+            if (health.HasValue)
+                SetBaseProperty(Property.BaseHealth, health.Value);
+        }
+
         protected override IEntityModel BuildEntityModel()
         {
             return new NonPlayerEntityModel
@@ -106,6 +123,46 @@ namespace NexusForever.Game.Entity
 
         internal static float CreatureStaminaHealthFactor
             => Math.Max(SharedConfiguration.Instance.Get<RealmConfig>()?.CreatureStaminaHealthFactor ?? 14f, 0f);
+
+        /// <summary>
+        /// Max health of an ordinary NPC whose BaseHealth or Stamina is overridden by the client's Creature2OverrideProperties table, null
+        /// when those overrides do not decide its health.
+        /// </summary>
+        /// <remarks>
+        /// Retail health is BaseHealth plus the stamina share. A client override replaces its own part only and is taken raw, with no
+        /// archetype, difficulty or tier multiplier; the other part comes from the level row (<paramref name="levelHealth"/>,
+        /// <paramref name="levelStamina"/>) with its multipliers as usual. Null leaves what is already applied: a world
+        /// creature_info_property BaseHealth is ours and stays the final health, and with a stamina factor of 0 a BaseHealth override is
+        /// the whole health again, as it was before the stamina share existed.
+        /// </remarks>
+        internal static float? ClientOverrideHealth(IEnumerable<ICreatureInfoProperty> overrides, ICreatureInfo creatureInfo,
+            Creature2DifficultyEntry difficulty, float levelHealth, float levelStamina)
+        {
+            float factor = CreatureStaminaHealthFactor;
+            if (factor <= 0f)
+                return null;
+
+            ICreatureInfoProperty health = overrides.FirstOrDefault(p => p.Property == Property.BaseHealth);
+            if (health is { IsClient: false })
+                return null;
+
+            ICreatureInfoProperty stamina = overrides.FirstOrDefault(p => p.Property == Property.Stamina && p.IsClient);
+            if (health == null && stamina == null)
+                return null;
+
+            float baseHealth = health?.Value ?? ApplyCreatureMultipliers(levelHealth, creatureInfo, difficulty, Property.BaseHealth);
+            return baseHealth + factor * HealthStamina(overrides, creatureInfo, difficulty, levelStamina);
+        }
+
+        /// <summary>
+        /// Stamina that counts towards an ordinary NPC's health: a client Stamina override raw, otherwise the level stamina with its multipliers.
+        /// </summary>
+        internal static float HealthStamina(IEnumerable<ICreatureInfoProperty> overrides, ICreatureInfo creatureInfo,
+            Creature2DifficultyEntry difficulty, float levelStamina)
+        {
+            ICreatureInfoProperty stamina = overrides.FirstOrDefault(p => p.Property == Property.Stamina && p.IsClient);
+            return stamina?.Value ?? ApplyCreatureMultipliers(levelStamina, creatureInfo, difficulty, Property.Stamina);
+        }
 
         internal static float ApplyCreatureMultipliers(float value, ICreatureInfo creatureInfo, Creature2DifficultyEntry difficulty, Property property)
         {

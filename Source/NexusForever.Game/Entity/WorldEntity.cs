@@ -13,6 +13,7 @@ using NexusForever.Game.Abstract.Loot;
 using NexusForever.Game.Abstract.Map;
 using NexusForever.Game.Abstract.Reputation;
 using NexusForever.Game.Chat;
+using NexusForever.Game.Configuration.Model;
 using NexusForever.Game.Loot;
 using NexusForever.Game.CSI;
 using NexusForever.Game.Entity.Movement;
@@ -37,6 +38,7 @@ using NexusForever.Network.World.Message.Model.Spell;
 using NexusForever.Script;
 using NexusForever.Script.Template;
 using NexusForever.Script.Template.Collection;
+using NexusForever.Shared.Configuration;
 
 namespace NexusForever.Game.Entity
 {
@@ -316,6 +318,19 @@ namespace NexusForever.Game.Entity
         private bool emitVisual;
         private readonly Dictionary<ItemSlot, IItemVisual> itemVisuals = new();
 
+        /// <summary>
+        /// Properties whose client Creature2OverrideProperties value is NOT applied to world database spawns.
+        /// </summary>
+        /// <remarks>
+        /// MoveSpeedMultiplier: 98 creatures set it to 0 (924 override it at all). Our chase and leash code multiplies it into a spline speed
+        /// and a spline with no speed throws, so those creatures need a "cannot move" rule first. World creature_info_property rows are ours
+        /// and are never held back by this list, and creatures created at runtime get every override as before.
+        /// </remarks>
+        private static readonly HashSet<Property> ClientOverridesNotAppliedToDatabaseSpawns = [Property.MoveSpeedMultiplier];
+
+        private static bool CreatureOverridesOnDatabaseSpawns
+            => SharedConfiguration.Instance.Get<RealmConfig>()?.CreatureOverridesOnDatabaseSpawns ?? true;
+
         #region Dependency Injection
 
         public WorldEntity(
@@ -349,8 +364,7 @@ namespace NexusForever.Game.Entity
 
             CalculateDefaultProperties();
 
-            foreach (ICreatureInfoProperty property in creatureInfo.GetPropertyOverrides())
-                SetBaseProperty(property.Property, property.Value);
+            ApplyCreaturePropertyOverrides(creatureInfo.GetPropertyOverrides());
 
             // TODO: handle this better
             Health = MaxHealth;
@@ -384,7 +398,30 @@ namespace NexusForever.Game.Entity
             foreach (EntityStatModel statModel in model.EntityStat)
                 stats.Add((Static.Entity.Stat)statModel.Stat, new StatValue(statModel));
 
+            // the creature's own overrides go between the defaults and the spawn's own rows, so a spawn row wins over a creature row
+            bool creatureOverrides = (creatureInfo.GetPropertyOverrides().Any() || creatureInfo.GetStatOverrides().Any())
+                && CreatureOverridesOnDatabaseSpawns;
+
+            if (creatureOverrides)
+                foreach (ICreatureInfoStat stat in creatureInfo.GetStatOverrides())
+                    if (!stats.ContainsKey(stat.Stat))
+                        stats.Add(stat.Stat, new StatValue(stat));
+
             CalculateDefaultProperties();
+
+            if (creatureOverrides)
+            {
+                float defaultHealth = GetPropertyValue(Property.BaseHealth);
+
+                ApplyCreaturePropertyOverrides(creatureInfo.GetPropertyOverrides()
+                    .Where(p => !p.IsClient || !ClientOverridesNotAppliedToDatabaseSpawns.Contains(p.Property))
+                    .ToList());
+
+                // Our code treats a unit without health as dead (it cannot be targeted or used), which retail did not for objects whose
+                // client BaseHealth override is 0. A database spawn left with no health by the creature's overrides keeps its default health.
+                if (GetPropertyValue(Property.BaseHealth) < 1f && defaultHealth >= 1f)
+                    SetBaseProperty(Property.BaseHealth, defaultHealth);
+            }
 
             foreach (EntityPropertyModel propertyModel in model.EntityProperty)
                 SetBaseProperty(propertyModel.Property, propertyModel.Value);
@@ -400,6 +437,15 @@ namespace NexusForever.Game.Entity
 
             if (model.EntityEmote != null)
                 Emote(model.EntityEmote.EmoteId);
+        }
+
+        /// <summary>
+        /// Apply the creature's own property overrides (client Creature2OverrideProperties and world creature_info_property) over the defaults.
+        /// </summary>
+        protected virtual void ApplyCreaturePropertyOverrides(IEnumerable<ICreatureInfoProperty> overrides)
+        {
+            foreach (ICreatureInfoProperty property in overrides)
+                SetBaseProperty(property.Property, property.Value);
         }
 
         /// <summary>
