@@ -28,6 +28,19 @@ namespace NexusForever.Game.Configuration.Model
         /// </summary>
         public bool CreatureOverridesOnDatabaseSpawns { get; set; } = true;
 
+        /// <summary>
+        /// A moving creature checks its own range (proximity aggro) against the players in its vision, a few times a second, so a
+        /// patrol pulls a player who stands still. Set to false for the old behaviour (only the entity that moves is checked).
+        /// Read once at start.
+        /// </summary>
+        public bool MovingCreatureAggro { get; set; } = true;
+
+        /// <summary>
+        /// A creature that left its table spline route (a patrol) for a fight walks back to the point where it left the route and
+        /// continues it from there. Set to false for the old behaviour (it walks to its spawn point and stays). Read once at start.
+        /// </summary>
+        public bool PatrolResume { get; set; } = true;
+
         public ushort RealmId { get; set; }
         public string MessageOfTheDay { get; set; }
         public uint LengthOfInGameDay { get; set; }

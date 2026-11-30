@@ -8,6 +8,11 @@ namespace NexusForever.Game.Entity.Movement.Spline.Template
 {
     public class SplineTemplateTbl : ISplineTemplateTbl
     {
+        /// <summary>
+        /// Id of the Spline2 entry the template was initialised with.
+        /// </summary>
+        public ushort SplineId { get; private set; }
+
         public SplineType Type { get; private set; }
         public List<ISplineTemplatePoint> Points { get; } = new();
 
@@ -32,11 +37,22 @@ namespace NexusForever.Game.Entity.Movement.Spline.Template
             if (splineEntry == null)
                 throw new ArgumentOutOfRangeException();
 
-            Type = splineEntry.SplineType;
+            Initialise(splineId, splineEntry.SplineType, gameTableManager.Spline2Node.Entries
+                .Where(s => s.SplineId == splineId));
+        }
 
-            foreach (Spline2NodeEntry nodeEntry in gameTableManager.Spline2Node.Entries
-                .Where(s => s.SplineId == splineId)
-                .OrderBy(s => s.Ordinal))
+        /// <summary>
+        /// Initialise spline template with the spline id, <see cref="SplineType"/> and Spline2Node rows of a Spline2 entry.
+        /// </summary>
+        /// <remarks>
+        /// For callers that hold the table rows themselves and have no game table manager (the test bot).
+        /// </remarks>
+        public void Initialise(ushort splineId, SplineType type, IEnumerable<Spline2NodeEntry> nodes)
+        {
+            SplineId = splineId;
+            Type     = type;
+
+            foreach (Spline2NodeEntry nodeEntry in nodes.OrderBy(s => s.Ordinal))
             {
                 Points.Add(new SplineTemplatePoint
                 {

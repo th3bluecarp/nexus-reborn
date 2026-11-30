@@ -1,9 +1,11 @@
-﻿using NexusForever.Game.Abstract.Combat;
+﻿using System.Numerics;
+using NexusForever.Game.Abstract.Combat;
 using NexusForever.Game.Abstract.Entity;
 using NexusForever.Game.Abstract.Entity.Movement;
 using NexusForever.Game.Abstract.Entity.Stat;
 using NexusForever.Game.Abstract.Loot.Distribute;
 using NexusForever.Game.Abstract.Spell;
+using NexusForever.Game.Configuration;
 using NexusForever.Network.World.Message.Model;
 
 namespace NexusForever.Game.Entity
@@ -29,6 +31,65 @@ namespace NexusForever.Game.Entity
         }
 
         #endregion
+
+        // Players in vision, kept only so a moving creature can check its own range against them (OnRelocate). Not allocated
+        // until the first player comes into vision.
+        private List<IPlayer> visiblePlayers;
+        private long nextMovingRangeCheck;
+
+        // a moving creature checks its own range at most this often, about 2 m of travel for a fast patrol
+        private const long MovingRangeCheckInterval = 250L;
+
+        /// <summary>
+        /// Add tracked <see cref="IGridEntity"/> that is in vision range.
+        /// </summary>
+        protected override void AddVisible(IGridEntity entity)
+        {
+            if (entity is IPlayer player)
+                (visiblePlayers ??= []).Add(player);
+
+            base.AddVisible(entity);
+        }
+
+        /// <summary>
+        /// Remove tracked <see cref="IGridEntity"/> that is no longer in vision range.
+        /// </summary>
+        protected override void RemoveVisible(IGridEntity entity)
+        {
+            if (entity is IPlayer player)
+                visiblePlayers?.Remove(player);
+
+            base.RemoveVisible(entity);
+        }
+
+        /// <summary>
+        /// Invoked when <see cref="ICreatureEntity"/> is relocated.
+        /// </summary>
+        /// <remarks>
+        /// A relocate only makes the entities in vision check the mover against their own range, so a creature that walked up to
+        /// a player who stood still never noticed them: a patrol did not pull, and a player it had passed once stayed "in range"
+        /// for good. A moving creature with a range check (proximity aggro of CombatAI, script range events) now also checks
+        /// its own range against the players in its vision, through the same CheckEntityInRange that a moving player triggers,
+        /// so the rules are the scripts' own (OnEnterRange, OnExitRange). With no player in vision this is one comparison.
+        /// </remarks>
+        protected override void OnRelocate(Vector3 vector)
+        {
+            base.OnRelocate(vector);
+
+            if (visiblePlayers == null || visiblePlayers.Count == 0 || !RangeCheck.HasValue || Map == null)
+                return;
+
+            long now = Environment.TickCount64;
+            if (now < nextMovingRangeCheck || !PatrolConfig.MovingCreatureAggro)
+                return;
+
+            nextMovingRangeCheck = now + MovingRangeCheckInterval;
+
+            // backwards and bounds checked: a script reacting to a player in range may change who is in vision
+            for (int i = visiblePlayers.Count - 1; i >= 0; i--)
+                if (i < visiblePlayers.Count)
+                    CheckEntityInRange(visiblePlayers[i]);
+        }
 
         protected override void GenerateRewards(IUnitEntity killer)
         {

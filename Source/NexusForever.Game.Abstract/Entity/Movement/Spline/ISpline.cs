@@ -24,7 +24,8 @@ namespace NexusForever.Game.Abstract.Entity.Movement.Spline
         /// Position on the spline.
         /// </summary>
         /// <remarks>
-        /// Value will be between 0 and the total length of the spline.
+        /// Metres travelled plus the node delays counted at <see cref="Speed"/>. A repeating spline is kept inside one cycle:
+        /// below one <see cref="Period"/> for the cyclic modes, below two for the back and forth modes.
         /// </remarks>
         float Position { get; }
 
@@ -32,14 +33,22 @@ namespace NexusForever.Game.Abstract.Entity.Movement.Spline
         /// Offset on the spline.
         /// </summary>
         /// <remarks>
-        /// Value will be between 0 and t max (usually 1).
+        /// <see cref="Position"/> as a fraction of <see cref="Period"/>: 0 to 1, up to 2 for the back and forth modes.
         /// </remarks>
         float Offset { get; }
 
         /// <summary>
+        /// One pass over the spline in <see cref="Position"/> units: its length plus the node delays counted at <see cref="Speed"/>.
+        /// </summary>
+        float Period { get; }
+
+        /// <summary>
         /// Initialise the spline with the supplied <see cref="ISplineTemplate"/>, <see cref="SplineMode"/> and speed.
         /// </summary>
-        void Initialise(ISplineTemplate template, SplineMode mode, float speed);
+        /// <remarks>
+        /// <paramref name="position"/> starts the spline part way along, it is a <see cref="Position"/> value of the same spline.
+        /// </remarks>
+        void Initialise(ISplineTemplate template, SplineMode mode, float speed, float position = 0f);
 
         /// <summary>
         /// Get current position on the spline.

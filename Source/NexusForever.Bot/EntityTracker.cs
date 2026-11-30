@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Reflection;
+using NexusForever.Game.Abstract.Entity.Movement.Spline;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Entity.Movement.Command;
 using NexusForever.Game.Static.Entity.Movement.Spline;
@@ -38,8 +39,31 @@ internal sealed class EntityTracker
         .Where(pair => pair.Attribute is not null && typeof(IEntityCommandModel).IsAssignableFrom(pair.Type))
         .ToDictionary(pair => pair.Attribute!.Command, pair => pair.Type);
 
+    /// <summary>
+    /// A table spline route run on with the server's own spline object (see <see cref="ServerSplines"/>): the object is moved on
+    /// by the time since the last look, as the server moves its own on every tick.
+    /// </summary>
+    private sealed class TrackedSpline(ISpline spline, long timestamp)
+    {
+        private long timestamp = timestamp;
+
+        public SplineMode Mode => spline.Mode.Mode;
+
+        public Vector3 Position()
+        {
+            lock (spline)
+            {
+                long now = Stopwatch.GetTimestamp();
+                spline.Update(Stopwatch.GetElapsedTime(timestamp, now).TotalSeconds);
+                timestamp = now;
+                return spline.GetPosition();
+            }
+        }
+    }
+
     private readonly Dictionary<uint, TrackedEntity> entities = [];
     private readonly Dictionary<uint, TrackedPositionPath> positionPaths = [];
+    private readonly Dictionary<uint, TrackedSpline> splineRoutes = [];
     // bumped on every entity create, kept across Remove/Clear: a respawn that reuses a guid gets a new serial (see FinishedTargets)
     private readonly Dictionary<uint, long> createSerials = [];
     private long lastCreateSerial;
@@ -51,12 +75,14 @@ internal sealed class EntityTracker
     {
         entities.Clear();
         positionPaths.Clear();
+        splineRoutes.Clear();
     }
 
     public void Remove(uint guid)
     {
         entities.Remove(guid);
         positionPaths.Remove(guid);
+        splineRoutes.Remove(guid);
     }
 
     /// <summary>
@@ -67,7 +93,11 @@ internal sealed class EntityTracker
     public TrackedEntity? Get(uint guid)
     {
         TrackedEntity? entity = entities.GetValueOrDefault(guid);
-        if (entity is null || !positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
+        if (entity is null)
+            return null;
+        if (splineRoutes.TryGetValue(guid, out TrackedSpline? route))
+            return entity with { Position = route.Position() };
+        if (!positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
             return entity;
         return entity with { Position = CalculatePathPosition(path) };
     }
@@ -75,17 +105,29 @@ internal sealed class EntityTracker
     /// <summary>
     /// Stops running a repeating route (a cyclic or back-and-forth path or spline) on by the local clock for
     /// <paramref name="guid"/>: <see cref="Get"/> then returns the last position the server itself sent (entity create or movement
-    /// command) until its next movement command. The local run ignores node delays, so on a patrol it leaves the creature
-    /// behind: zone 13 guid 692 was followed around its 60 m route for 350 s and never hit. False when no such route is tracked.
+    /// command) until its next movement command. A fallback only: a spline route is run with the server's own spline math since
+    /// batch 15 (before that the local run was about 2.6 % fast on a curved patrol: zone 13 guid 692 was followed around its
+    /// route for 350 s and never hit), but nothing re-syncs the route while the creature stays in vision, so a fight that still
+    /// lands nothing after one reposition to the tracked place gives the route up. False when no such route is tracked.
     /// </summary>
     public bool StopRouteExtrapolation(uint guid)
     {
-        if (!positionPaths.TryGetValue(guid, out TrackedPositionPath? path)
-            || path.Mode is not (SplineMode.Cyclic or SplineMode.CyclicReverse or SplineMode.BackAndForth or SplineMode.BackAndForthReverse))
+        if (splineRoutes.TryGetValue(guid, out TrackedSpline? route))
+        {
+            if (!IsRepeating(route.Mode))
+                return false;
+            splineRoutes.Remove(guid);
+            return true;
+        }
+
+        if (!positionPaths.TryGetValue(guid, out TrackedPositionPath? path) || !IsRepeating(path.Mode))
             return false;
         positionPaths.Remove(guid);
         return true;
     }
+
+    private static bool IsRepeating(SplineMode mode)
+        => mode is SplineMode.Cyclic or SplineMode.CyclicReverse or SplineMode.BackAndForth or SplineMode.BackAndForthReverse;
 
     public void MarkDead(uint guid)
     {
@@ -281,23 +323,7 @@ internal sealed class EntityTracker
                 throw new InvalidDataException($"Unknown entity command {(int)command}.");
 
             model.Read(reader);
-            if (model is SetPositionCommand setPosition)
-            {
-                position = setPosition.Position;
-                positionPaths.Remove(guid);
-            }
-            else if (model is SetPositionPathCommand setPositionPath)
-            {
-                TrackPositionPath(guid, setPositionPath);
-                if (positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
-                    position = CalculatePathPosition(path);
-            }
-            else if (model is SetPositionSplineCommand setPositionSpline)
-            {
-                TrackPositionSpline(guid, setPositionSpline);
-                if (positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
-                    position = CalculatePathPosition(path);
-            }
+            position = TrackPositionCommand(guid, model) ?? position;
         }
 
         uint? maxHealth = null;
@@ -368,23 +394,7 @@ internal sealed class EntityTracker
                 throw new InvalidDataException($"Unknown entity command {(int)command}.");
 
             model.Read(reader);
-            if (model is SetPositionCommand setPosition)
-            {
-                position = setPosition.Position;
-                positionPaths.Remove(guid);
-            }
-            else if (model is SetPositionPathCommand setPositionPath)
-            {
-                TrackPositionPath(guid, setPositionPath);
-                if (positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
-                    position = CalculatePathPosition(path);
-            }
-            else if (model is SetPositionSplineCommand setPositionSpline)
-            {
-                TrackPositionSpline(guid, setPositionSpline);
-                if (positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
-                    position = CalculatePathPosition(path);
-            }
+            position = TrackPositionCommand(guid, model) ?? position;
         }
 
         if (position is Vector3 value && entities.TryGetValue(guid, out TrackedEntity? entity))
@@ -394,31 +404,80 @@ internal sealed class EntityTracker
     }
 
     /// <summary>
-    /// Spline2 node positions by spline id, set once game data is loaded. Patrolling creatures (the Celestion Zeta Warbot 32583,
+    /// Takes a position command of an entity create or movement packet: the tracked route of <paramref name="guid"/> becomes the
+    /// one the command gives (none for a plain position). Returns where the entity is now, null when the command is no position
+    /// command or the place is unknown.
+    /// </summary>
+    private Vector3? TrackPositionCommand(uint guid, IEntityCommandModel model)
+    {
+        switch (model)
+        {
+            case SetPositionCommand setPosition:
+                positionPaths.Remove(guid);
+                splineRoutes.Remove(guid);
+                return setPosition.Position;
+            case SetPositionPathCommand setPositionPath:
+                TrackPositionPath(guid, setPositionPath);
+                return positionPaths.TryGetValue(guid, out TrackedPositionPath? path) ? CalculatePathPosition(path) : null;
+            case SetPositionSplineCommand setPositionSpline:
+                TrackPositionSpline(guid, setPositionSpline);
+                return splineRoutes.TryGetValue(guid, out TrackedSpline? route) ? route.Position() : null;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Spline2 routes by spline id, set once game data is loaded. Patrolling creatures (the Celestion Zeta Warbot 32583,
     /// spline 9771) arrive with a SetPositionSpline command and no position; without the route the bot never saw where they were
     /// and teleported 48 times to an empty spawn point.
     /// </summary>
-    public Func<uint, IReadOnlyList<Vector3>>? SplineNodes { get; set; }
+    public Func<uint, SplineRouteData?>? SplineRoutes { get; set; }
+
+    /// <summary>Takes the tracker's debug lines (one per spline route taken up), set with <see cref="SplineRoutes"/>.</summary>
+    public Action<string>? DebugLog { get; set; }
 
     private void TrackPositionSpline(uint guid, SetPositionSplineCommand command)
     {
-        IReadOnlyList<Vector3> nodes = SplineNodes?.Invoke(command.SplineId) ?? [];
-        if (nodes.Count < 2 || command.Speed <= 0f)
+        positionPaths.Remove(guid);
+        splineRoutes.Remove(guid);
+        if (!(command.Speed > 0f) || SplineRoutes?.Invoke(command.SplineId) is not SplineRouteData data)
         {
-            positionPaths.Remove(guid);
+            DebugLog?.Invoke(FormattableString.Invariant(
+                $"spline route unknown: guid={guid} splineId={command.SplineId} speed={command.Speed} mode={command.Mode} position={command.Position}"));
             return;
         }
 
-        // the server sends its spline offset as a fraction of the route (0..1, 0..2 for back-and-forth where above 1 is the way
-        // back); the polyline through the nodes stands in for the curve and node delays are ignored, close enough to teleport to
-        float length = 0f;
-        for (int i = 1; i < nodes.Count; i++)
-            length += Vector3.Distance(nodes[i - 1], nodes[i]);
-        positionPaths[guid] = new TrackedPositionPath(nodes, command.Speed, command.Mode, command.Position * length, Stopwatch.GetTimestamp());
+        ISpline spline;
+        try
+        {
+            spline = ServerSplines.Create(data, command.Mode, command.Speed);
+        }
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or NotImplementedException)
+        {
+            // a route the server's spline classes refuse (under four nodes, an unknown type or mode): the place stays unknown
+            DebugLog?.Invoke(FormattableString.Invariant(
+                $"spline route refused: guid={guid} splineId={command.SplineId} speed={command.Speed} mode={command.Mode} position={command.Position} nodes={data.Nodes.Count}: {exception.GetType().Name}"));
+            return;
+        }
+
+        // the Position field is the server spline's Offset: the share of one period (travel time plus node delays) that is done,
+        // above 1 on the way back of a back-and-forth route (and on any later lap of a server older than batch 15, which did not
+        // wrap). Running the fresh spline on by that share of the period puts it where the server's is.
+        float period = spline.Period / command.Speed;
+        if (float.IsFinite(command.Position) && command.Position > 0f)
+            spline.Update((double)command.Position * period);
+        splineRoutes[guid] = new TrackedSpline(spline, Stopwatch.GetTimestamp());
+
+        // period: the time between two passes of the same place the same way is one period for a cyclic route, two for a
+        // back-and-forth one; the raw position must rise by 1 per period
+        DebugLog?.Invoke(FormattableString.Invariant(
+            $"spline route: guid={guid} splineId={command.SplineId} speed={command.Speed} mode={command.Mode} position={command.Position} nodes={data.Nodes.Count} type={data.Type} length={spline.Type.Length:0.00} m delays={spline.Type.DelayLength:0.00} s period={period:0.000} s"));
     }
 
     private void TrackPositionPath(uint guid, SetPositionPathCommand command)
     {
+        splineRoutes.Remove(guid);
         if (command.Positions.Count < 2 || command.Speed <= 0f)
         {
             positionPaths.Remove(guid);

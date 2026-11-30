@@ -2,6 +2,7 @@
 using NexusForever.Game.Abstract.Entity;
 using NexusForever.Game.Abstract.Entity.Movement;
 using NexusForever.Game.Abstract.Entity.Movement.Command.Position;
+using NexusForever.Game.Configuration;
 using NexusForever.Game.Static.Entity.Movement.Command;
 using NexusForever.Game.Static.Entity.Movement.Command.Mode;
 using NexusForever.Game.Static.Entity.Movement.Spline;
@@ -32,6 +33,25 @@ namespace NexusForever.Game.Entity.Movement.Command.Position
         /// Current position entity command.
         /// </summary>
         public IPositionCommand Command { get; private set; }
+
+        /// <summary>
+        /// The table spline being followed, or the one last stopped before its end, see <see cref="IMovementManager.SplineRoute"/>.
+        /// </summary>
+        public ISplineRoute SplineRoute
+        {
+            get
+            {
+                if (!PatrolConfig.PatrolResume)
+                    return null;
+
+                if (Command is PositionSplineCommand { IsFinalised: false } spline)
+                    return new SplineRoute(spline.SplineId, spline.Mode, spline.Speed, spline.SplinePosition, GetPosition(), true);
+
+                return stoppedSpline;
+            }
+        }
+
+        private ISplineRoute stoppedSpline;
 
         private Vector3 lastPosition;
 
@@ -130,6 +150,11 @@ namespace NexusForever.Game.Entity.Movement.Command.Position
             Vector3 position = GetPosition();
             Command = null;
 
+            // a table spline stopped before its end (aggro, a chase, crowd control): remember the place, so the entity can be
+            // sent back to it and continue the route (CombatAI.Reset, IMovementManager.ResumeSplineRoute)
+            if (previousCommand is PositionSplineCommand { IsFinalised: false } spline && PatrolConfig.PatrolResume)
+                stoppedSpline = new SplineRoute(spline.SplineId, spline.Mode, spline.Speed, spline.SplinePosition, position, false);
+
             SetPosition(position, true);
 
             if (callback != null)
@@ -203,13 +228,19 @@ namespace NexusForever.Game.Entity.Movement.Command.Position
         /// <summary>
         /// Set the position based on the supplied spline, <see cref="SplineMode"/> and speed.
         /// </summary>
-        public void SetPositionSpline(ushort splineId, SplineMode mode, float speed)
+        /// <remarks>
+        /// <paramref name="position"/> starts the spline part way along, see <see cref="ISplineRoute.Position"/>.
+        /// </remarks>
+        public void SetPositionSpline(ushort splineId, SplineMode mode, float speed, float position = 0f)
         {
             Finalise();
 
             var command = factory.Resolve<PositionSplineCommand>();
-            command.Initialise(splineId, mode, speed);
+            command.Initialise(splineId, mode, speed, position);
             Command = command;
+
+            // a new route replaces what was remembered of an older one
+            stoppedSpline = null;
 
             IsDirty = true;
         }

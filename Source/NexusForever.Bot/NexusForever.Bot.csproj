@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\NexusForever.Bot.Spline\NexusForever.Bot.Spline.csproj" />
     <ProjectReference Include="..\NexusForever.Cryptography\NexusForever.Cryptography.csproj" />
     <ProjectReference Include="..\NexusForever.Game.Static\NexusForever.Game.Static.csproj" />
     <ProjectReference Include="..\NexusForever.GameTable\NexusForever.GameTable.csproj" />

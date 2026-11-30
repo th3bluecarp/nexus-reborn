@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The server's own spline classes for the test bot. The bot cannot reference NexusForever.Game or NexusForever.Game.Abstract:
+    they bring the database, script (Roslyn) and server network projects with them. This project compiles the same source files
+    a second time, with only the light projects below, so the bot runs a route with the math the server uses and stays in step
+    when that math changes. Nothing here may be edited: change the files where they live.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\NexusForever.Game.Abstract\Entity\Movement\Spline\**\*.cs" LinkBase="Abstract" />
+    <Compile Include="..\NexusForever.Game\Entity\Movement\Spline\**\*.cs" LinkBase="Game" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NexusForever.Game.Static\NexusForever.Game.Static.csproj" />
+    <ProjectReference Include="..\NexusForever.GameTable\NexusForever.GameTable.csproj" />
+    <ProjectReference Include="..\NexusForever.Shared\NexusForever.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

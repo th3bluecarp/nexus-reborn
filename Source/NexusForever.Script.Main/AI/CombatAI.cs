@@ -2,11 +2,13 @@
 using NexusForever.Game.Abstract.Combat;
 using NexusForever.Game.Abstract.Entity;
 using NexusForever.Game.Abstract.Entity.Creature;
+using NexusForever.Game.Abstract.Entity.Movement;
 using NexusForever.Game.Abstract.Entity.Movement.Command;
 using NexusForever.Game.Abstract.Entity.Movement.Command.Position;
 using NexusForever.Game.Abstract.Spell;
 using NexusForever.Game.Static.Combat.CrowdControl;
 using NexusForever.Game.Static.Entity;
+using NexusForever.Game.Static.Entity.Movement.Command;
 using NexusForever.Game.Static.Pet;
 using NexusForever.Game.Static.Entity.Movement.Spline;
 using NexusForever.Game.Static.Reputation;
@@ -40,6 +42,33 @@ namespace NexusForever.Script.Main.AI
         private DateTime? evadingUntil;
         // where combat started, patrolling creatures can be pulled far from their spawn
         private Vector3? pullPosition;
+
+        // a creature closer than this to the place where it left its patrol route continues the route without walking there first
+        private const float PatrolResumeDistance = 0.1f;
+        // the walk back to the patrol route counts as arrived when it ends this close to the place where the route was left
+        private const float PatrolArriveDistance = 1f;
+
+        /// <summary>
+        /// The creature's own patrol (the world database spline SplineAI started) as the movement manager knows it: being walked,
+        /// or stopped with the place where it stopped. Null for a creature without a patrol, for a spline some other script
+        /// started, and when Realm:PatrolResume is off.
+        /// </summary>
+        private ISplineRoute PatrolRoute
+        {
+            get
+            {
+                if (entity.Spline == null)
+                    return null;
+
+                ISplineRoute route = entity.MovementManager.SplineRoute;
+                return route != null && route.SplineId == entity.Spline.SplineId ? route : null;
+            }
+        }
+
+        /// <summary>
+        /// Where the creature goes when a fight ends: the place where it left its patrol route, its spawn point without one.
+        /// </summary>
+        private Vector3 HomePosition => PatrolRoute?.Point ?? entity.LeashPosition;
 
         #region Dependency Injection
 
@@ -90,7 +119,7 @@ namespace NexusForever.Script.Main.AI
             if (watchedInRange.Count > 0)
                 UpdateWatched(lastTick);
 
-            if (evadingUntil.HasValue && (DateTime.UtcNow >= evadingUntil || entity.Position.GetDistance(entity.LeashPosition) < 2f))
+            if (evadingUntil.HasValue && (DateTime.UtcNow >= evadingUntil || entity.Position.GetDistance(HomePosition) < 2f))
                 evadingUntil = null;
 
             if (!entity.TargetGuid.HasValue)
@@ -350,8 +379,18 @@ namespace NexusForever.Script.Main.AI
         /// </summary>
         public void OnEntityCommandFinalise(IEntityCommand command)
         {
-            if (command is not IPositionCommand)
+            if (command is not IPositionCommand positionCommand)
                 return;
+
+            // the walk back to the patrol route (Reset) has arrived: continue the route from where it was left
+            if (command.Command == EntityCommand.SetPositionPath && command.IsFinalised
+                && entity.IsAlive && !entity.InCombat && !entity.TargetGuid.HasValue
+                && PatrolRoute is { IsActive: false } patrol
+                && Vector3.Distance(positionCommand.GetPosition(), patrol.Point) < PatrolArriveDistance)
+            {
+                entity.MovementManager.ResumeSplineRoute();
+                return;
+            }
 
             if (!entity.TargetGuid.HasValue)
                 return;
@@ -443,7 +482,7 @@ namespace NexusForever.Script.Main.AI
         public virtual void OnEnterCombat()
         {
             // pulled again while walking home after a leash: keep measuring from home, so a creature cannot be dragged 50 m at a time
-            pullPosition = evadingUntil.HasValue ? entity.LeashPosition : entity.Position;
+            pullPosition = evadingUntil.HasValue ? HomePosition : entity.Position;
             CallForHelp();
         }
 
@@ -571,6 +610,23 @@ namespace NexusForever.Script.Main.AI
             // TODO: cancel all pending spells
 
             float speed = entity.GetPropertyValue(Property.MoveSpeedMultiplier) * 10f;
+
+            // A patroller goes back to its route instead of its spawn point (our approximation, SEMANTICS): it walks to the place
+            // where it left the route and continues the route there, see OnEntityCommandFinalise.
+            ISplineRoute patrol = PatrolRoute;
+            if (patrol != null)
+            {
+                // the fight ended before anything took the creature off its route (a call for help answered for a moment)
+                if (patrol.IsActive)
+                    return;
+
+                if (Vector3.Distance(entity.Position, patrol.Point) < PatrolResumeDistance)
+                    entity.MovementManager.ResumeSplineRoute();
+                else
+                    entity.MovementManager.LaunchSpline([entity.Position, patrol.Point], SplineType.Linear, SplineMode.OneShot, speed);
+                return;
+            }
+
             entity.MovementManager.LaunchSpline([entity.Position, entity.LeashPosition], SplineType.Linear, SplineMode.OneShot, speed);
         }
     }

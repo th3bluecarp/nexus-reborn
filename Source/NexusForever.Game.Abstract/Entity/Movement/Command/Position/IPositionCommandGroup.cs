@@ -11,6 +11,11 @@ namespace NexusForever.Game.Abstract.Entity.Movement.Command.Position
         IPositionCommand Command { get; }
 
         /// <summary>
+        /// The table spline being followed, or the one last stopped before its end, see <see cref="IMovementManager.SplineRoute"/>.
+        /// </summary>
+        ISplineRoute SplineRoute { get; }
+
+        /// <summary>
         /// Initialise <see cref="IPositionCommandGroup"/ with default command.
         /// </summary>
         void Initialise(IMovementManager movementManager);
@@ -38,7 +43,10 @@ namespace NexusForever.Game.Abstract.Entity.Movement.Command.Position
         /// <summary>
         /// Set the position based on the supplied spline, <see cref="SplineMode"/> and speed.
         /// </summary>
-        void SetPositionSpline(ushort splineId, SplineMode mode, float speed);
+        /// <remarks>
+        /// <paramref name="position"/> starts the spline part way along, see <see cref="ISplineRoute.Position"/>.
+        /// </remarks>
+        void SetPositionSpline(ushort splineId, SplineMode mode, float speed, float position = 0f);
 
         /// <summary>
         /// NYI

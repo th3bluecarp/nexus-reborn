@@ -178,7 +178,8 @@ internal sealed class BotGameData
     private readonly GameTable<PathExplorerActivateEntry> pathExplorerActivations;
     private readonly GameTable<PathExplorerScavengerHuntEntry> pathExplorerScavengerHunts;
     private readonly GameTable<PathExplorerScavengerClueEntry> pathExplorerScavengerClues;
-    private readonly Lazy<ILookup<uint, Vector3>> splineNodes;
+    private readonly Lazy<ILookup<uint, Spline2NodeEntry>> splineNodes;
+    private readonly Lazy<GameTable<Spline2Entry>?> splines;
     private readonly GameTable<PathExplorerNodeEntry> pathExplorerNodes;
     private readonly GameTable<PathSettlerHubEntry> pathSettlerHubs;
     private readonly GameTable<PathSettlerImprovementGroupEntry> pathSettlerImprovementGroups;
@@ -252,10 +253,12 @@ internal sealed class BotGameData
         pathExplorerActivations = Load<PathExplorerActivateEntry>(tablePath, "PathExplorerActivate.tbl");
         pathExplorerScavengerHunts = Load<PathExplorerScavengerHuntEntry>(tablePath, "PathExplorerScavengerHunt.tbl");
         pathExplorerScavengerClues = Load<PathExplorerScavengerClueEntry>(tablePath, "PathExplorerScavengerClue.tbl");
-        splineNodes = new Lazy<ILookup<uint, Vector3>>(() => Load<Spline2NodeEntry>(tablePath, "Spline2Node.tbl").Entries
+        splineNodes = new Lazy<ILookup<uint, Spline2NodeEntry>>(() => Load<Spline2NodeEntry>(tablePath, "Spline2Node.tbl").Entries
             .Where(node => node != null)
             .OrderBy(node => node.Ordinal)
-            .ToLookup(node => node.SplineId, node => new Vector3(node.Position0, node.Position1, node.Position2)));
+            .ToLookup(node => node.SplineId));
+        HasSplineTable = File.Exists(Path.Combine(tablePath, "Spline2.tbl"));
+        splines = new Lazy<GameTable<Spline2Entry>?>(() => HasSplineTable ? Load<Spline2Entry>(tablePath, "Spline2.tbl") : null);
         pathExplorerNodes = Load<PathExplorerNodeEntry>(tablePath, "PathExplorerNode.tbl");
         pathSettlerHubs = Load<PathSettlerHubEntry>(tablePath, "PathSettlerHub.tbl");
         pathSettlerImprovementGroups = Load<PathSettlerImprovementGroupEntry>(tablePath, "PathSettlerImprovementGroup.tbl");
@@ -342,8 +345,24 @@ internal sealed class BotGameData
     /// The item whose use starts the quest (Item2.Quest2IdActivation; A Heart of Stone starts from a dropped gronyx heart),
     /// or 0. Quest2.PrerequisiteItem covers the quests that ask for the item in hand instead.
     /// </summary>
-    /// <summary>The node positions of a Spline2 route in order (patrols sent as SetPositionSpline), empty when unknown.</summary>
-    public IReadOnlyList<Vector3> GetSplineNodes(uint splineId) => splineNodes.Value[splineId].ToArray();
+    /// <summary>
+    /// False when Spline2.tbl (the type of each route, linear or CatmullRom) is not in the tables folder: no spline route can be
+    /// built then and <see cref="GetSplineRoute"/> returns null for every id.
+    /// </summary>
+    public bool HasSplineTable { get; }
+
+    /// <summary>
+    /// A Spline2 route (patrols sent as SetPositionSpline): its type and its Spline2Node rows in order, control points, frame times
+    /// and delays included, as the server's spline classes take them. Null when the spline id is unknown.
+    /// </summary>
+    public SplineRouteData? GetSplineRoute(uint splineId)
+    {
+        if (splineId > ushort.MaxValue || splines.Value?.GetEntry(splineId) is not Spline2Entry entry)
+            return null;
+
+        Spline2NodeEntry[] nodes = splineNodes.Value[splineId].ToArray();
+        return nodes.Length == 0 ? null : new SplineRouteData((ushort)splineId, entry.SplineType, nodes);
+    }
 
     /// <summary>
     /// The free bag slots the server wants before it completes the quest: one per item reward row that is not a choice

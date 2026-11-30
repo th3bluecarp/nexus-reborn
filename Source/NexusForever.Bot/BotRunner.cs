@@ -407,7 +407,10 @@ internal sealed class BotRunner
     {
         gameData = await Task.Run(() => new BotGameData(options.Tables)).WaitAsync(cancellationToken);
         BotGameData splineData = gameData;
-        entities.SplineNodes = splineData.GetSplineNodes;
+        entities.SplineRoutes = splineData.GetSplineRoute;
+        entities.DebugLog = log.Debug;
+        if (!splineData.HasSplineTable)
+            log.Info("Spline2.tbl is not in the tables folder: patrolling creatures (spline routes) will have no tracked position");
         IReadOnlyList<uint> branchGiverIds = gameData.GetPrerequisiteBranchGiverCreatureIds(options);
         IReadOnlySet<uint> spawnedBranchGivers = await BotDatabase.LoadSpawnedCreatureIdsAsync(
             options.Database, branchGiverIds, cancellationToken);
@@ -6182,6 +6185,8 @@ internal sealed class BotRunner
             DateTimeOffset noHitMark = combatStartedAt;
             DateTimeOffset lastRepositionAt = DateTimeOffset.MinValue;
             int repositions = 0;
+            // repositions made for "no hit" since the last hit
+            int noHitRepositions = 0;
 
             while (true)
             {
@@ -6205,6 +6210,7 @@ internal sealed class BotRunner
                     {
                         noHitMark = lastHit;
                         castsTriedAtMark = castsTried;
+                        noHitRepositions = 0;
                     }
 
                     // not one hit in a minute: the fight is not happening (guid 692 took 350 s and two deaths this way). Leave
@@ -6243,11 +6249,16 @@ internal sealed class BotRunner
                         if (outOfReach || noHit)
                         {
                             // the facing step keeps the bot 2 m from the tracked position, so no hit there means the tracked
-                            // position is wrong: a repeating route the tracker runs on by its own clock (node delays ignored)
-                            // is dropped for the last position the server itself sent, until its next movement command
-                            bool routeDropped = noHit && !outOfReach && entities.StopRouteExtrapolation(targetGuid);
+                            // position is wrong. The first answer is to go to the tracked position again: a spline route is run
+                            // with the server's own spline math (batch 15), the bot may only have fallen behind it. When that
+                            // has been done since the last hit and still nothing lands, a repeating route is dropped for the
+                            // last position the server itself sent, until its next movement command
+                            bool routeDropped = noHit && !outOfReach && noHitRepositions >= 1
+                                && entities.StopRouteExtrapolation(targetGuid);
                             Vector3 destination = entities.Get(targetGuid)?.Position ?? trackedPosition;
                             repositions++;
+                            if (noHit && !outOfReach)
+                                noHitRepositions++;
                             log.Info(FormattableString.Invariant(
                                 $"fight reposition: target guid={targetGuid} moved to {Vector3.Distance(lastPosition, destination):0.0} m{(noHit ? FormattableString.Invariant($", no hit for {(checkNow - noHitMark).TotalSeconds:0} s in {castsTried - castsTriedAtMark} cast(s)") : "")}{(routeDropped ? ", its extrapolated route is dropped for the last position the server sent" : "")}; teleporting to it ({repositions})"));
                             await SendTeleportAsync(PacketCodec.TeleportCommand(destination), false, cancellationToken);

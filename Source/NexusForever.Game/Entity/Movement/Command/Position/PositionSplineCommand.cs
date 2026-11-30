@@ -18,6 +18,19 @@ namespace NexusForever.Game.Entity.Movement.Command.Position
         /// </summary>
         public bool IsFinalised => spline?.IsFinialised ?? false;
 
+        /// <summary>
+        /// Id of the Spline2 entry being followed.
+        /// </summary>
+        public ushort SplineId => splineId;
+
+        public SplineMode Mode => spline.Mode.Mode;
+        public float Speed => spline.Speed;
+
+        /// <summary>
+        /// Position on the spline, see <see cref="ISpline.Position"/>.
+        /// </summary>
+        public float SplinePosition => spline.Position;
+
         private ushort splineId;
 
         #region Dependency Injection
@@ -38,12 +51,15 @@ namespace NexusForever.Game.Entity.Movement.Command.Position
         /// <summary>
         /// Initialise command with spline, <see cref="SplineType"/>, <see cref="SplineMode"/> and speed.
         /// </summary>
-        public void Initialise(ushort splineId, SplineMode mode, float speed)
+        /// <remarks>
+        /// <paramref name="position"/> starts the spline part way along, see <see cref="ISpline.Position"/>.
+        /// </remarks>
+        public void Initialise(ushort splineId, SplineMode mode, float speed, float position = 0f)
         {
             this.splineId = splineId;
 
             template.Initialise(splineId);
-            spline.Initialise(template, mode, speed);
+            spline.Initialise(template, mode, speed, position);
         }
 
         /// <summary>

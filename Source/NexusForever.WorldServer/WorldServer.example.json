@@ -33,6 +33,8 @@
     "Realm": {
         "CreatureStaminaHealthFactor": 14,
         "CreatureOverridesOnDatabaseSpawns": true,
+        "MovingCreatureAggro": true,
+        "PatrolResume": true,
         "Map": {
             "MapPath": "map",
             "PrecacheBaseMaps": [

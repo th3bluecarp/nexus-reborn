@@ -464,12 +464,38 @@ namespace NexusForever.Game.Entity.Movement
         /// <summary>
         /// Launch a new single spline with supplied <see cref="SplineMode"/> and speed.
         /// </summary>
-        public void SetPositionSpline(ushort splineId, SplineMode mode, float speed)
+        /// <remarks>
+        /// <paramref name="position"/> starts the spline part way along, see <see cref="ISplineRoute.Position"/>.
+        /// </remarks>
+        public void SetPositionSpline(ushort splineId, SplineMode mode, float speed, float position = 0f)
         {
             if (!ServerControl)
                 return;
 
-            positionCommandGroup.SetPositionSpline(splineId, mode, speed);
+            positionCommandGroup.SetPositionSpline(splineId, mode, speed, position);
+        }
+
+        /// <summary>
+        /// The table spline route (a patrol) this entity is walking, or the one that was last stopped before its end with the
+        /// place where it stopped. Null when there is none, and always null when Realm:PatrolResume is off.
+        /// </summary>
+        public ISplineRoute SplineRoute => positionCommandGroup.SplineRoute;
+
+        /// <summary>
+        /// Continue the table spline route that was stopped before its end, from the place where it stopped: same spline id, mode
+        /// and speed. Returns false when there is no stopped route.
+        /// </summary>
+        public bool ResumeSplineRoute()
+        {
+            if (!ServerControl)
+                return false;
+
+            ISplineRoute route = positionCommandGroup.SplineRoute;
+            if (route == null || route.IsActive)
+                return false;
+
+            LaunchSpline(route.SplineId, route.Mode, route.Speed, false, route.Position);
+            return true;
         }
 
         /// <summary>
@@ -813,8 +839,9 @@ namespace NexusForever.Game.Entity.Movement
         /// </summary>
         /// <remarks>
         /// Specify <paramref name="rotation"/> to use the rotation values in the tbl.
+        /// <paramref name="position"/> starts the spline part way along, see <see cref="ISplineRoute.Position"/>.
         /// </remarks>
-        public void LaunchSpline(ushort splineId, SplineMode mode, float speed, bool rotation)
+        public void LaunchSpline(ushort splineId, SplineMode mode, float speed, bool rotation, float position = 0f)
         {
             if (!ServerControl)
                 return;
@@ -828,7 +855,7 @@ namespace NexusForever.Game.Entity.Movement
             else*/
                 SetRotationDefaults();
 
-            SetPositionSpline(splineId, mode, speed);
+            SetPositionSpline(splineId, mode, speed, position);
         }
 
         /// <summary>
