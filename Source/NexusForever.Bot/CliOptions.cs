@@ -27,7 +27,8 @@ internal sealed record RunOptions(
     string? KeepCharacter = null,
     bool MissionsFirst = false,
     bool MissionsOnly = false,
-    bool RelogCheck = false);
+    bool RelogCheck = false,
+    int MissionsReserveMinutes = 0);
 
 internal enum BotFaction
 {
@@ -87,7 +88,7 @@ internal static class CliOptions
         Usage:
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
-          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
 
         Path missions of a zone run (--paths 1). The run has one budget, --max-minutes: the quests come first and the
         missions get what is left, each mission 6 minutes at most (settler hub missions 15).
@@ -96,6 +97,9 @@ internal static class CliOptions
           --missions-only 1    only the missions, no quest phase. Before each mission the bot takes the level of the
                                toughest solo enemy the mission has it kill or that is spawned within 150 m of it,
                                plus 3, and gear for that level (no quest phase has levelled it)
+          --missions-reserve-minutes 30
+                               quests first, but the quest phase ends when only this many minutes of --max-minutes are
+                               left, so the missions always get that time. The quest cut off is reported UNFINISHED
           --relog-check 1      after a Settler mission phase, cleanly log out, re-enter the same character, and verify
                                that every server-reported built improvement returns at its depot with the same tier
         """;
@@ -147,7 +151,7 @@ internal static class CliOptions
 
     private static RunOptions ParseRun(Dictionary<string, string> values)
     {
-        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "relog-check", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
+        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "missions-reserve-minutes", "relog-check", "chain", "start", "max-minutes", "keep-character", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
 
         bool hasQuest = values.TryGetValue("quest", out string? questValue);
         bool hasZone = values.TryGetValue("zone", out string? zoneValue);
@@ -277,6 +281,18 @@ internal static class CliOptions
             throw new ArgumentException("--missions-only needs --paths 1.");
         if (missionsOnly && missionsFirst)
             throw new ArgumentException("--missions-only and --missions-first are alternatives.");
+        int missionsReserveMinutes = 0;
+        if (values.TryGetValue("missions-reserve-minutes", out string? missionsReserveValue))
+        {
+            if (!int.TryParse(missionsReserveValue, out missionsReserveMinutes) || missionsReserveMinutes < 0)
+                throw new ArgumentException("--missions-reserve-minutes must be zero or a positive integer.");
+            if (missionsReserveMinutes > 0 && !paths)
+                throw new ArgumentException("--missions-reserve-minutes needs --paths 1.");
+            if (missionsReserveMinutes > 0 && (missionsFirst || missionsOnly))
+                throw new ArgumentException("--missions-reserve-minutes is for a quests-first run; it cannot be combined with --missions-first 1 or --missions-only 1.");
+            if (missionsReserveMinutes >= maxMinutes)
+                throw new ArgumentException("--missions-reserve-minutes must be below --max-minutes.");
+        }
         bool relogCheck = values.TryGetValue("relog-check", out string? relogCheckValue) switch
         {
             false => false,
@@ -310,7 +326,8 @@ internal static class CliOptions
             values.TryGetValue("keep-character", out string? keepCharacter) && !string.IsNullOrWhiteSpace(keepCharacter) ? keepCharacter.Trim() : null,
             missionsFirst,
             missionsOnly,
-            relogCheck);
+            relogCheck,
+            missionsReserveMinutes);
     }
 
     private static Dictionary<string, string> ParsePairs(string[] args)

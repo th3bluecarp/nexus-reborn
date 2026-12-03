@@ -322,11 +322,19 @@ namespace NexusForever.Game.Entity
         /// Properties whose client Creature2OverrideProperties value is NOT applied to world database spawns.
         /// </summary>
         /// <remarks>
-        /// MoveSpeedMultiplier: 98 creatures set it to 0 (924 override it at all). Our chase and leash code multiplies it into a spline speed
-        /// and a spline with no speed throws, so those creatures need a "cannot move" rule first. World creature_info_property rows are ours
-        /// and are never held back by this list, and creatures created at runtime get every override as before.
+        /// MoveSpeedMultiplier (924 creatures override it, 98 of them to 0) was held back in batch 14 because the chase and leash
+        /// code multiplies it into a spline speed and a spline with no speed throws. Batch 16 added the cannot move rule
+        /// (<see cref="IMovementManager.CanMove"/>, CombatAI), so it is applied now; Realm:CreatureMoveSpeedOverrideOnDatabaseSpawns
+        /// false holds it back again. World creature_info_property rows are ours and are never held back by this list, and
+        /// creatures created at runtime get every override as before.
         /// </remarks>
-        private static readonly HashSet<Property> ClientOverridesNotAppliedToDatabaseSpawns = [Property.MoveSpeedMultiplier];
+        private static HashSet<Property> ClientOverridesNotAppliedToDatabaseSpawns => clientOverridesNotAppliedToDatabaseSpawns.Value;
+
+        // read at the first database spawn, when the configuration is loaded
+        private static readonly Lazy<HashSet<Property>> clientOverridesNotAppliedToDatabaseSpawns = new(() =>
+            (SharedConfiguration.Instance.Get<RealmConfig>()?.CreatureMoveSpeedOverrideOnDatabaseSpawns ?? true)
+                ? new HashSet<Property>()
+                : new HashSet<Property> { Property.MoveSpeedMultiplier });
 
         private static bool CreatureOverridesOnDatabaseSpawns
             => SharedConfiguration.Instance.Get<RealmConfig>()?.CreatureOverridesOnDatabaseSpawns ?? true;

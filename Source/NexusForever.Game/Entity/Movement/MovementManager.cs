@@ -59,6 +59,27 @@ namespace NexusForever.Game.Entity.Movement
         /// <remarks>
         /// This can be false if a player is controlling the entity.
         /// </remarks>
+        /// <summary>
+        /// False when the <see cref="IWorldEntity"/> owner cannot move under its own power: its MoveSpeedMultiplier is 0 (or not
+        /// a positive finite number). Such an entity stays where it is, turns and fights in place and is never sent on a chase.
+        /// </summary>
+        /// <remarks>
+        /// 98 creatures have a client Creature2OverrideProperties MoveSpeedMultiplier of 0 and 16 more one of 0.001 or less. The
+        /// chase and walk home speeds are that multiplier times a base speed, and a spline with no speed throws.
+        /// </remarks>
+        public bool CanMove
+        {
+            get
+            {
+                float multiplier = Owner.GetPropertyValue(Property.MoveSpeedMultiplier);
+                return float.IsFinite(multiplier) && multiplier > MinimumMoveSpeedMultiplier;
+            }
+        }
+
+        // at or below this a creature counts as unable to move. Besides the 98 creatures at 0 the client table has 16 at 0.001,
+        // 0.0001 or 0.00001: a chase at 8 mm/s or less. The next value up is 0.01 (8 cm/s), which is left to crawl.
+        private const float MinimumMoveSpeedMultiplier = 0.001f;
+
         public bool ServerControl
         {
             get => serverControl;
@@ -905,6 +926,14 @@ namespace NexusForever.Game.Entity.Movement
         {
             if (!ServerControl)
                 return;
+
+            // the cannot move rule: an owner without move speed turns to face and stays where it is (no spline, nothing is
+            // divided by its speed)
+            if (!CanMove)
+            {
+                SetRotationFaceUnit(entity.Guid);
+                return;
+            }
 
             SetState(StateFlags.Move);
             SetMoveDefaults(false);

@@ -257,6 +257,42 @@ internal sealed class EntityTracker
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// The next holdout target among the supplied wave guids: of the living ones within <paramref name="clusterRadius"/> of the
+    /// origin (the ones on the bot) the one with the least health, then the nearest; with none that close, the nearest within
+    /// <paramref name="radius"/>.
+    /// </summary>
+    public TrackedEntity? FindHoldoutTarget(
+        IReadOnlySet<uint> includedGuids,
+        Vector3 origin,
+        float radius,
+        float clusterRadius)
+    {
+        float radiusSquared = radius * radius;
+        float clusterSquared = clusterRadius * clusterRadius;
+        (TrackedEntity Entity, float DistanceSquared)[] alive = includedGuids
+            .Select(guid => Get(guid))
+            .Where(entity => entity is not null
+                && IsCombatUnit(entity.Type)
+                && entity.Health is null or > 0u
+                && entity.Position is not null)
+            .Select(entity => (Entity: entity!, DistanceSquared: Vector3.DistanceSquared(origin, entity!.Position!.Value)))
+            .Where(item => item.DistanceSquared <= radiusSquared)
+            .ToArray();
+        TrackedEntity? weakest = alive
+            .Where(item => item.DistanceSquared <= clusterSquared)
+            .OrderBy(item => item.Entity.Health ?? item.Entity.MaxHealth ?? uint.MaxValue)
+            .ThenBy(item => item.DistanceSquared)
+            .ThenBy(item => item.Entity.Guid)
+            .Select(item => item.Entity)
+            .FirstOrDefault();
+        return weakest ?? alive
+            .OrderBy(item => item.DistanceSquared)
+            .ThenBy(item => item.Entity.Guid)
+            .Select(item => item.Entity)
+            .FirstOrDefault();
+    }
+
     public IReadOnlyList<(uint CreatureId, float Distance)> GetNearbyCreatureIds(
         Vector3 origin,
         float radius,

@@ -29,6 +29,13 @@ namespace NexusForever.Game.Configuration.Model
         public bool CreatureOverridesOnDatabaseSpawns { get; set; } = true;
 
         /// <summary>
+        /// The client Creature2OverrideProperties MoveSpeedMultiplier also reaches world database spawns (924 creatures, 98 of
+        /// them 0 = cannot move: they stay in place, turn and fight where they stand). Set to false to hold that one property
+        /// back on database spawns as batch 14 did. Read once at start.
+        /// </summary>
+        public bool CreatureMoveSpeedOverrideOnDatabaseSpawns { get; set; } = true;
+
+        /// <summary>
         /// A moving creature checks its own range (proximity aggro) against the players in its vision, a few times a second, so a
         /// patrol pulls a player who stands still. Set to false for the old behaviour (only the entity that moves is checked).
         /// Read once at start.

@@ -42,6 +42,8 @@ namespace NexusForever.Script.Main.AI
         private DateTime? evadingUntil;
         // where combat started, patrolling creatures can be pulled far from their spawn
         private Vector3? pullPosition;
+        // the target a creature that cannot move last turned to face, so it turns once per target and not on every chase tick
+        private uint? facedTargetGuid;
 
         // a creature closer than this to the place where it left its patrol route continues the route without walking there first
         private const float PatrolResumeDistance = 0.1f;
@@ -368,6 +370,25 @@ namespace NexusForever.Script.Main.AI
                 return;
             }
 
+            // The cannot move rule (ours, SEMANTICS): a creature without move speed (MoveSpeedMultiplier 0: turrets, plants,
+            // props that fight) never chases. It turns to its target and uses whatever attack reaches. It cannot be pulled away
+            // from its place, so its leash is measured to the target instead: a target further than the leash range is dropped.
+            if (!entity.MovementManager.CanMove)
+            {
+                if (GetPetOwner() == null && entity.Position.GetDistance(target.Position) > LeashRange)
+                {
+                    entity.ThreatManager.RemoveHostile(target.Guid);
+                    return;
+                }
+
+                if (facedTargetGuid != target.Guid)
+                {
+                    entity.MovementManager.SetRotationFaceUnit(target.Guid);
+                    facedTargetGuid = target.Guid;
+                }
+                return;
+            }
+
             if (entity.Position.GetDistance(target.Position) < chaseDistance)
                 return;
             
@@ -541,6 +562,7 @@ namespace NexusForever.Script.Main.AI
         public virtual void OnLeaveCombat()
         {
             pullPosition = null;
+            facedTargetGuid = null;
         }
 
         /// <summary>
@@ -608,6 +630,15 @@ namespace NexusForever.Script.Main.AI
                 entity.ModifyHealth(entity.MaxHealth, DamageType.Heal, null);
 
             // TODO: cancel all pending spells
+
+            // the cannot move rule: a creature without move speed never left its place, there is no walk home (and no speed to
+            // divide by). One on a table spline route goes on with the route where it stopped.
+            if (!entity.MovementManager.CanMove)
+            {
+                if (PatrolRoute is { IsActive: false })
+                    entity.MovementManager.ResumeSplineRoute();
+                return;
+            }
 
             float speed = entity.GetPropertyValue(Property.MoveSpeedMultiplier) * 10f;
 

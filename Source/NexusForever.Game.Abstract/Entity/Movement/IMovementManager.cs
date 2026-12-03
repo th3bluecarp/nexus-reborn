@@ -35,6 +35,12 @@ namespace NexusForever.Game.Abstract.Entity.Movement
         bool ServerControl { get; set; }
 
         /// <summary>
+        /// False when the <see cref="IWorldEntity"/> owner cannot move under its own power: its MoveSpeedMultiplier is 0 (or not
+        /// a positive finite number). Such an entity stays where it is, turns and fights in place and is never sent on a chase.
+        /// </summary>
+        bool CanMove { get; }
+
+        /// <summary>
         /// Initialise <see cref="IMovementManager"/> with owner <see cref="IWorldEntity"/>.
         /// </summary>
         void Initialise(IWorldEntity entity);

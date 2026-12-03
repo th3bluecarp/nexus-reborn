@@ -153,6 +153,14 @@ internal sealed class BotRunner
     private bool enteredWorldSent;
     private bool botDied;
     private uint currentLevel = 1u;
+    // the level the server itself last reported for the bot's character (entity create or the level stat update); currentLevel
+    // also takes the value of a level cheat the moment it is sent
+    private uint? serverLevel;
+    // set while RunAsync runs: the token of the whole run, to tell the end of the quest phase (--missions-reserve-minutes) from
+    // the end of the run
+    private CancellationToken wholeRunToken;
+    // the quest the quest phase ran last, with its report: what --missions-reserve-minutes cleans up after when it cuts a quest
+    private (QuestDefinition Definition, QuestRunReport Report)? lastQuestRun;
     private uint? currentHealth;
     private uint? currentMaxHealth;
     private bool playerInCombat;
@@ -288,6 +296,15 @@ internal sealed class BotRunner
     private static readonly TimeSpan HoldoutWaveTargetCaptureTime = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HoldoutTargetRetryDelay = TimeSpan.FromSeconds(5);
     private string? holdoutPreparationDetail;
+    // the holdout wave clock as the server tells it (the delay of its status packets) and the rests the bot got between waves
+    private DateTimeOffset? holdoutNextWaveAt;
+    private DateTimeOffset? holdoutRestStartedAt;
+    private uint holdoutRestStartHealth;
+    private int holdoutRests;
+    private double holdoutRestSeconds;
+    private long holdoutRestHealthGained;
+    // wave creatures this close to the bot are the ones on it: among them the one with the least health dies first
+    private const float HoldoutClusterRadius = 15f;
     private bool scientistScanbotSummoned;
     private ScientistExperimentationInvoke? latestExperimentationInvoke;
 
@@ -334,6 +351,8 @@ internal sealed class BotRunner
     public async Task<int> RunAsync()
     {
         using var wholeRun = new CancellationTokenSource(TimeSpan.FromMinutes(options.MaxMinutes));
+        DateTimeOffset runStarted = DateTimeOffset.UtcNow;
+        wholeRunToken = wholeRun.Token;
         int exitCode = 2;
         bool setupComplete = false;
 
@@ -367,7 +386,12 @@ internal sealed class BotRunner
             }
             else
             {
-                await RunRequestedQuestAsync(wholeRun.Token);
+                // Algoroc's quest phase alone used the whole 115 minutes and no path mission ran (2026-11-29): with
+                // --missions-reserve-minutes the quests stop early enough to leave the missions that time
+                if (options.Paths && options.MissionsReserveMinutes > 0)
+                    await RunQuestPhaseWithMissionReserveAsync(runStarted, wholeRun.Token);
+                else
+                    await RunRequestedQuestAsync(wholeRun.Token);
                 if (options.Paths)
                     await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
             }
@@ -700,6 +724,57 @@ internal sealed class BotRunner
         return $"world {currentWorldId}; player guid {playerGuid}; player entity ready";
     }
 
+    /// <summary>
+    /// The quest phase of a quests-first zone run with --missions-reserve-minutes N: it ends when only N minutes of the run's
+    /// --max-minutes are left. The quest it cuts is reported UNFINISHED (no quest result), the character is brought back to
+    /// life if it was dead and the cut quest is abandoned like a failed one, so the mission phase starts clean.
+    /// </summary>
+    private async Task RunQuestPhaseWithMissionReserveAsync(DateTimeOffset runStarted, CancellationToken runToken)
+    {
+        TimeSpan questShare = TimeSpan.FromMinutes(options.MaxMinutes - options.MissionsReserveMinutes)
+            - (DateTimeOffset.UtcNow - runStarted);
+        if (questShare <= TimeSpan.Zero)
+        {
+            log.Info($"missions reserve: login and setup used the whole quest share; no quest runs, the path missions get the last {options.MissionsReserveMinutes} of {options.MaxMinutes} minutes");
+            return;
+        }
+
+        using var questPhase = CancellationTokenSource.CreateLinkedTokenSource(runToken);
+        questPhase.CancelAfter(questShare);
+        log.Info($"missions reserve: the quest phase has {questShare.TotalMinutes:0.#} minutes; the last {options.MissionsReserveMinutes} of {options.MaxMinutes} are kept for the path missions");
+        try
+        {
+            await RunRequestedQuestAsync(questPhase.Token);
+            log.Info("missions reserve: every quest was run before the reserve was reached");
+            return;
+        }
+        catch (Exception exception) when (questPhase.IsCancellationRequested && !runToken.IsCancellationRequested)
+        {
+            int notReached = questPlan.Count(definition => !finishedQuests.Contains(definition.Id));
+            log.Info($"missions reserve: quest phase ended with {options.MissionsReserveMinutes} minutes left for the path missions ({exception.GetType().Name}); {notReached} quest(s) were not reached");
+        }
+
+        // what the quest loop does after a failed quest, on the run's own token (the quest phase token is spent)
+        QuestRunReport cleanupReport = lastQuestRun?.Report ?? new QuestRunReport
+        {
+            QuestId = 0,
+            Title = "end of the quest phase",
+            CharacterName = report.CharacterName
+        };
+        try
+        {
+            if (botDied)
+                await TryRecoverFromDeathAsync(cleanupReport, runToken);
+            if (lastQuestRun is { } cut)
+                await TryAbandonFailedQuestAsync(cut.Definition, cut.Report, runToken);
+            await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(500), runToken);
+        }
+        catch (Exception exception) when (!runToken.IsCancellationRequested)
+        {
+            log.Info($"missions reserve: cleanup after the quest phase stopped: {exception.Message}");
+        }
+    }
+
     private async Task RunRequestedQuestAsync(CancellationToken cancellationToken)
     {
         // reputation quests last: the zone's other quests pay the reputation they ask for
@@ -823,7 +898,9 @@ internal sealed class BotRunner
                 // the whole-run budget ran out mid-quest (Algoroc 2026-11-12: The Best Offense, Closing the Circuit and Grafted
                 // Gronyx were cut off 2-180 s in on the 75-minute path legs and reported as new FAILs): that is no quest result
                 currentQuestReport.Result = "UNFINISHED";
-                currentQuestReport.Failure = $"unfinished: the whole-run budget of {options.MaxMinutes} minutes ran out during this quest";
+                currentQuestReport.Failure = options.MissionsReserveMinutes > 0 && !wholeRunToken.IsCancellationRequested
+                    ? $"unfinished: the quest phase ended during this quest to keep {options.MissionsReserveMinutes} of the run's {options.MaxMinutes} minutes for the path missions (--missions-reserve-minutes)"
+                    : $"unfinished: the whole-run budget of {options.MaxMinutes} minutes ran out during this quest";
                 throw;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -857,7 +934,10 @@ internal sealed class BotRunner
             {
                 finishedQuests.Add(definition.Id);
                 if (currentQuestReport is not null)
+                {
                     currentQuestReport.EndTimestamp = DateTimeOffset.UtcNow;
+                    lastQuestRun = (definition, currentQuestReport);
+                }
                 currentQuestReport = null;
             }
         }
@@ -1229,7 +1309,9 @@ internal sealed class BotRunner
                         or PathMissionType.DatacubeDiscovery))
                     throw new BotFailureException("mission has no WorldLocation2 location");
                 questWorldId = checked((ushort)definition.Episode.WorldId);
-                if (options.MissionsOnly)
+                // no quest phase has levelled the character in a missions-only run, and in a missions-first run it has not yet
+                // (Algoroc 2026-11-30: SWAT 200, the first mission of a missions-first run, was fought and lost at level 1)
+                if (options.MissionsOnly || options.MissionsFirst)
                     await LevelForMissionAsync(definition, missionBudget.Token);
                 if (definition.Locations.Count > 0)
                 {
@@ -1388,6 +1470,7 @@ internal sealed class BotRunner
                 holdoutProgressPackets.Clear();
                 holdoutPreparationDetail = null;
                 ResetHoldoutBossEvidence();
+                ResetHoldoutRest();
             }
         }
 
@@ -1448,18 +1531,22 @@ internal sealed class BotRunner
             .ToArray();
         uint toughest = data.MaxCreatureLevel(creatureIds);
         uint targetLevel = toughest == 0u ? currentLevel : Math.Min(50u, toughest + MissionLevelMargin);
+        string mode = options.MissionsOnly ? "missions only" : "missions first";
         if (targetLevel <= currentLevel)
         {
-            log.Info($"path mission {definition.Id}: missions only: level {currentLevel} kept (toughest solo enemy to kill or spawned within {MissionLevelRange:0} m: level {toughest}, {creatureIds.Length} kind(s))");
+            log.Info($"path mission {definition.Id}: {mode}: level {currentLevel} kept (toughest solo enemy to kill or spawned within {MissionLevelRange:0} m: level {toughest}, {creatureIds.Length} kind(s))");
             return;
         }
 
         uint before = currentLevel;
-        await SendCheatAsync($"!character level {targetLevel}", cancellationToken);
-        currentLevel = targetLevel;
-        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        uint? maxHealthBefore = currentMaxHealth;
+        bool confirmed = await RaiseLevelAsync(targetLevel, cancellationToken);
         await EquipGearForLevelAsync(cancellationToken);
-        log.Info($"path mission {definition.Id}: missions only: level {before} -> {currentLevel} (toughest solo enemy to kill or spawned within {MissionLevelRange:0} m: level {toughest}, plus {MissionLevelMargin}) and gear for it");
+        // no fight before the level is there and the health of the level has filled up (a holdout has its own preparation)
+        string health = definition.Type == PathMissionType.Holdout
+            ? "health left to the holdout preparation"
+            : await WaitForHealthAfterLevelRaiseAsync(maxHealthBefore, TimeSpan.FromSeconds(60), cancellationToken);
+        log.Info($"path mission {definition.Id}: {mode}: level {before} -> {currentLevel} (toughest solo enemy to kill or spawned within {MissionLevelRange:0} m: level {toughest}, plus {MissionLevelMargin}), {(confirmed ? "confirmed by the server" : "not confirmed by the server")}, gear for it; {health}");
     }
 
     private string FormatAlreadyCompletedPathMission(PathMissionDefinition definition)
@@ -2360,6 +2447,7 @@ internal sealed class BotRunner
         holdoutCenter = lastPosition;
         holdoutWaveTargetCaptureUntil = DateTimeOffset.MinValue;
         ResetHoldoutBossEvidence();
+        ResetHoldoutRest();
         currentHoldoutWave = null;
         activeHoldoutEventId = checked((ushort)definition.Entry.ObjectId);
         holdoutPreparationDetail = await PrepareForHoldoutAsync(cancellationToken);
@@ -2384,6 +2472,7 @@ internal sealed class BotRunner
             }
         }
 
+        EndHoldoutRest();
         if (holdoutResult != PlayerPathSoldierResult.Success)
         {
             string? unwinnable = DescribeBotSoloUnwinnableHoldout(definition);
@@ -2410,6 +2499,13 @@ internal sealed class BotRunner
             if (holdoutResult is not null)
                 return null;
             DateTimeOffset now = DateTimeOffset.UtcNow;
+            // a wave that has just been announced is still streaming in (the boss of holdout 314's fourth wave was known a moment
+            // before its two adds and the bot spent a minute on it with both adds on its back): choose once the wave is complete
+            if (now < holdoutWaveTargetCaptureUntil)
+            {
+                await TryReadWorldPacketAsync(holdoutWaveTargetCaptureUntil - now, cancellationToken);
+                continue;
+            }
             foreach (uint guid in holdoutTargetRetryAfter
                 .Where(entry => entry.Value <= now)
                 .Select(entry => entry.Key)
@@ -2418,15 +2514,23 @@ internal sealed class BotRunner
             IReadOnlySet<uint> eligibleGuids = holdoutTargetRetryAfter.Count == 0
                 ? holdoutWaveTargetGuids
                 : holdoutWaveTargetGuids.Where(guid => !holdoutTargetRetryAfter.ContainsKey(guid)).ToHashSet();
-            TrackedEntity? target = entities.FindNearestVisibleNonPlayerByGuid(
+            // the order a player kills a wave in: of the creatures on the bot the one with the least health first, so the number
+            // of attackers drops soonest; that is what leaves health and seconds for the next wave. With none that close, the nearest.
+            TrackedEntity? target = entities.FindHoldoutTarget(
                 eligibleGuids,
                 lastPosition,
-                HoldoutTargetRadius);
+                HoldoutTargetRadius,
+                HoldoutClusterRadius);
             if (target is not null)
             {
                 holdoutNoTargetSince = null;
+                EndHoldoutRest();
                 return target;
             }
+            // nobody of the wave is left alive anywhere: the time until the next wave is the rest the mission gives
+            if (currentHoldoutWave is not null
+                && entities.FindNearestVisibleNonPlayerByGuid(holdoutWaveTargetGuids, lastPosition, 1000f) is null)
+                StartHoldoutRest();
 
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero
@@ -2466,9 +2570,7 @@ internal sealed class BotRunner
         bool raisedLevel = currentLevel < 15u;
         if (raisedLevel)
         {
-            await SendCheatAsync("!character level 15", cancellationToken);
-            currentLevel = 15u;
-            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            await RaiseLevelAsync(15u, cancellationToken);
         }
         await EquipGearForLevelAsync(cancellationToken);
 
@@ -2563,6 +2665,47 @@ internal sealed class BotRunner
         holdoutBossWaveHealthRequired = Math.Max(holdoutBossWaveHealthRequired, health);
     }
 
+    /// <summary>
+    /// Between waves the bot does what a player does with the time the mission gives: it stands where it is and lets the out
+    /// of combat regeneration work (the server heals 1 % of the maximum every 0.5 s out of combat, nothing in combat). The
+    /// server sends the next wave on its clock, or 3 s after a wave is cleared, so the rest is whatever the kills left of it.
+    /// </summary>
+    private void StartHoldoutRest()
+    {
+        if (holdoutRestStartedAt is not null)
+            return;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        holdoutRestStartedAt = now;
+        holdoutRestStartHealth = currentHealth ?? 0u;
+        string offered = holdoutNextWaveAt is DateTimeOffset next
+            ? $"{Math.Max(0d, (next - now).TotalSeconds):0.0} s"
+            : "an unknown time";
+        log.Info($"holdout rest: wave {FormatCurrentHoldoutWave()} is cleared, the server's clock brings the next wave in {offered}; standing still to recover (health {currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"}, in combat: {playerInCombat})");
+    }
+
+    private void EndHoldoutRest()
+    {
+        if (holdoutRestStartedAt is not DateTimeOffset started)
+            return;
+        holdoutRestStartedAt = null;
+        double seconds = (DateTimeOffset.UtcNow - started).TotalSeconds;
+        long gained = (long)(currentHealth ?? holdoutRestStartHealth) - holdoutRestStartHealth;
+        holdoutRests++;
+        holdoutRestSeconds += seconds;
+        holdoutRestHealthGained += Math.Max(0L, gained);
+        log.Info($"holdout rest over after {seconds:0.0} s: health {holdoutRestStartHealth} -> {currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"} ({gained:+0;-0;0}), in combat at the end: {playerInCombat}");
+    }
+
+    private void ResetHoldoutRest()
+    {
+        holdoutNextWaveAt = null;
+        holdoutRestStartedAt = null;
+        holdoutRestStartHealth = 0u;
+        holdoutRests = 0;
+        holdoutRestSeconds = 0d;
+        holdoutRestHealthGained = 0L;
+    }
+
     private string FormatHoldoutMissionDetail()
     {
         string preparation = holdoutPreparationDetail is null
@@ -2571,7 +2714,7 @@ internal sealed class BotRunner
         string progress = holdoutProgressPackets.Count == 0
             ? "none"
             : string.Join(" | ", holdoutProgressPackets);
-        return $"; preparation={preparation}; wave progress packets=[{progress}]";
+        return $"; preparation={preparation}; rests between waves={holdoutRests} totalling {holdoutRestSeconds:0.0}s, health gained {holdoutRestHealthGained}; wave progress packets=[{progress}]";
     }
 
     private async Task<TrackedEntity> FindPathCreatureAsync(
@@ -3754,16 +3897,13 @@ internal sealed class BotRunner
             return;
         }
 
-        await RunQuestStepAsync("set quest level", TimeSpan.FromSeconds(10), cancellationToken, async token =>
+        // 20 s: the level raise waits up to 4 s for the server's level report before the gear is put on
+        await RunQuestStepAsync("set quest level", TimeSpan.FromSeconds(20), cancellationToken, async token =>
         {
             uint before = currentLevel;
-            await SendCheatAsync($"!character level {targetLevel}", token);
-            // The integer stat update is consumed when available; retaining the value sent is the
-            // documented fallback because this GM command accepts increases only.
-            currentLevel = targetLevel;
-            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), token);
+            bool confirmed = await RaiseLevelAsync(targetLevel, token);
             await EquipGearForLevelAsync(token);
-            return $"level {before} -> {currentLevel} for quest con level {definition.Entry.ConLevel}";
+            return $"level {before} -> {currentLevel} for quest con level {definition.Entry.ConLevel}{(confirmed ? "" : " (not confirmed by the server)")}";
         });
     }
 
@@ -3776,10 +3916,8 @@ internal sealed class BotRunner
         await RunQuestStepAsync("set prerequisite level", TimeSpan.FromSeconds(10), cancellationToken, async token =>
         {
             uint before = currentLevel;
-            await SendCheatAsync($"!character level {targetLevel}", token);
-            currentLevel = targetLevel;
-            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), token);
-            return $"level {before} -> {currentLevel} for prerequisite level {definition.Entry.PrerequisiteLevel}";
+            bool confirmed = await RaiseLevelAsync(targetLevel, token);
+            return $"level {before} -> {currentLevel} for prerequisite level {definition.Entry.PrerequisiteLevel}{(confirmed ? "" : " (not confirmed by the server)")}";
         });
     }
 
@@ -3830,9 +3968,7 @@ internal sealed class BotRunner
                 uint before = currentLevel;
                 if (currentLevel < 15u)
                 {
-                    await SendCheatAsync("!character level 15", token);
-                    currentLevel = 15u;
-                    await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), token);
+                    await RaiseLevelAsync(15u, token);
                 }
                 return before < 15u
                     ? $"level {before} -> {currentLevel}; zone cap for the one retry"
@@ -3924,10 +4060,8 @@ internal sealed class BotRunner
                 await RunQuestStepAsync("raise level after death", TimeSpan.FromSeconds(10), cancellationToken, async token =>
                 {
                     uint before = currentLevel;
-                    await SendCheatAsync($"!character level {targetLevel}", token);
-                    currentLevel = targetLevel;
-                    await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), token);
-                    return $"level {before} -> {currentLevel} after death; retrying objective {objective.Index} once";
+                    bool confirmed = await RaiseLevelAsync(targetLevel, token);
+                    return $"level {before} -> {currentLevel} after death; retrying objective {objective.Index} once{(confirmed ? "" : " (level not confirmed by the server)")}";
                 });
             }
             // the level cheat gives the level's health, not its gear: the Darkspur Payback retry fought at level 22 in its level
@@ -7357,6 +7491,67 @@ internal sealed class BotRunner
         }
     }
 
+    private static readonly TimeSpan LevelConfirmWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// The one level raise of the bot: sends the level cheat and waits until the server itself reports the new level (the
+    /// Level stat update the server sends the character) before anything else happens. Algoroc 2026-11-30: SWAT 200 was fought
+    /// at level 1 against a level 6 creature and lost. The command is sent once more after <see cref="LevelConfirmWait"/>
+    /// without the report (a command sent with a target still selected is refused); after a second wait the bot logs that the
+    /// raise was not confirmed and carries on with the level it asked for, as it did before this check existed.
+    /// </summary>
+    /// <returns>True when the server reported the level.</returns>
+    private async Task<bool> RaiseLevelAsync(uint targetLevel, CancellationToken cancellationToken)
+    {
+        uint before = currentLevel;
+        bool confirmed = serverLevel is uint already && already >= targetLevel;
+        for (int attempt = 1; attempt <= 2 && !confirmed; attempt++)
+        {
+            await SendCheatAsync($"!character level {targetLevel}", cancellationToken);
+            DateTimeOffset deadline = DateTimeOffset.UtcNow + LevelConfirmWait;
+            while (serverLevel is not uint reported || reported < targetLevel)
+            {
+                TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+                if (remaining <= TimeSpan.Zero || await TryReadWorldPacketAsync(remaining, cancellationToken) is null)
+                    break;
+            }
+            confirmed = serverLevel is uint level && level >= targetLevel;
+            if (!confirmed && attempt == 1)
+                log.Info($"level raise {before} -> {targetLevel}: no level report from the server after {LevelConfirmWait.TotalSeconds:0} s (last reported: {serverLevel?.ToString() ?? "none"}); sending the command once more");
+        }
+
+        if (confirmed)
+            log.Info($"level raise {before} -> {targetLevel}: confirmed by the server (level {serverLevel})");
+        else
+            log.Info($"level raise {before} -> {targetLevel}: NOT confirmed by the server (last reported: {serverLevel?.ToString() ?? "none"}); carrying on with the level the command asked for");
+        // the level the command asked for is kept either way: the GM command accepts increases only
+        if (currentLevel < targetLevel)
+            currentLevel = targetLevel;
+        // the spells and ability points of the new level follow the level report
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        return confirmed;
+    }
+
+    /// <summary>
+    /// Waits where the bot stands, out of combat, until its health is back at <see cref="FightHealthTarget"/> of the maximum:
+    /// a level raise and the gear of the level lift the maximum without filling it. Ends early when something pulls the bot.
+    /// </summary>
+    private async Task<string> WaitForHealthAfterLevelRaiseAsync(uint? maxHealthBefore, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        Stopwatch wait = Stopwatch.StartNew();
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + limit;
+        while (!botDied && !playerInCombat
+            && (currentHealth is not uint health || currentMaxHealth is not uint max || max == 0u
+                || health < max * FightHealthTarget || currentMaxHealth == maxHealthBefore))
+        {
+            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+                break;
+            await TryReadWorldPacketAsync(remaining, cancellationToken);
+        }
+        return $"health {currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"} after {wait.Elapsed.TotalSeconds:0.0} s{(playerInCombat ? " (wait cut by combat)" : "")}";
+    }
+
     private async Task SendCheatAsync(string command, CancellationToken cancellationToken)
     {
         if (command.StartsWith("!quest", StringComparison.OrdinalIgnoreCase)
@@ -7608,7 +7803,10 @@ internal sealed class BotRunner
                     if (entity.Guid == playerGuid && entity.Type == EntityType.Player)
                     {
                         if (entity.Level is uint level)
+                        {
                             currentLevel = level;
+                            serverLevel = level;
+                        }
                         if (entity.Health is uint health)
                             currentHealth = health;
                         if (entity.MaxHealth is uint maxHealth)
@@ -7842,7 +8040,10 @@ internal sealed class BotRunner
                     if (update.UnitId == playerGuid)
                     {
                         if (update.Stat == Stat.Level)
+                        {
                             currentLevel = update.Value;
+                            serverLevel = update.Value;
+                        }
                         else if (update.Stat == Stat.Health)
                             RecordPlayerHealth(update.Value);
                         else if (update.Stat == Stat.Shield)
@@ -7986,6 +8187,9 @@ internal sealed class BotRunner
                     {
                         if (status.Mode == PlayerPathSoldierEventMode.Active)
                             currentHoldoutWave = Math.Max(currentHoldoutWave ?? 0, status.WaveIndex + 1);
+                        // the delay of an InitialDelay or Active status is the time until the next wave
+                        if ((status.Mode is PlayerPathSoldierEventMode.Active or PlayerPathSoldierEventMode.InitialDelay) && status.DelayTime > 0)
+                            holdoutNextWaveAt = DateTimeOffset.UtcNow.AddMilliseconds(status.DelayTime);
                         if (status.Mode == PlayerPathSoldierEventMode.Active && status.IsBoss)
                         {
                             holdoutBossWaveActive = true;

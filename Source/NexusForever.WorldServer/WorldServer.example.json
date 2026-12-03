@@ -33,6 +33,7 @@
     "Realm": {
         "CreatureStaminaHealthFactor": 14,
         "CreatureOverridesOnDatabaseSpawns": true,
+        "CreatureMoveSpeedOverrideOnDatabaseSpawns": true,
         "MovingCreatureAggro": true,
         "PatrolResume": true,
         "Map": {
