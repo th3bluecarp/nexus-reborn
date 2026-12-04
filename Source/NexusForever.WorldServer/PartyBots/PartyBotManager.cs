@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NexusForever.Game.Abstract.Entity;
+using NexusForever.Game.Entity;
+
+namespace NexusForever.WorldServer.PartyBots;
+
+public sealed class PartyBotManager
+{
+    private sealed record BotProcess(Process Process, string ControlFile, string Role, int Suffix)
+    {
+        public DateTimeOffset? DismissedAt { get; set; }
+    }
+
+    private readonly ILogger<PartyBotManager> log;
+    private readonly PartyBotsConfig config;
+    private readonly Dictionary<ulong, List<BotProcess>> processes = [];
+    private double updateElapsed;
+
+    public PartyBotManager(ILogger<PartyBotManager> log, IOptions<PartyBotsConfig> options)
+    {
+        this.log = log;
+        config = options.Value;
+    }
+
+    public string Summon(IPlayer leader, IReadOnlyList<string> requestedRoles)
+    {
+        if (!config.Enabled)
+            return "Party bots are switched off (Realm:PartyBots:Enabled is false).";
+        string botPath;
+        try
+        {
+            botPath = Path.GetFullPath(config.BotPath, AppContext.BaseDirectory);
+        }
+        catch (Exception exception)
+        {
+            return $"Party bots could not resolve BotPath: {exception.Message}";
+        }
+        if (string.IsNullOrWhiteSpace(config.BotPath) || !File.Exists(botPath))
+            return $"Party bots could not start: BotPath does not name an existing dll ({config.BotPath}).";
+        if (string.IsNullOrWhiteSpace(config.Auth) || string.IsNullOrWhiteSpace(config.World)
+            || string.IsNullOrWhiteSpace(config.Database) || string.IsNullOrWhiteSpace(config.Tables)
+            || string.IsNullOrWhiteSpace(config.Email))
+            return "Party bots could not start: Auth, World, Database, Tables and Email must be configured.";
+        if (string.IsNullOrWhiteSpace(config.Sts) == string.IsNullOrWhiteSpace(config.Token))
+            return "Party bots could not start: configure exactly one of Sts (with Password) or Token.";
+        if (!string.IsNullOrWhiteSpace(config.Sts) && string.IsNullOrWhiteSpace(config.Password))
+            return "Party bots could not start: Password is required with Sts.";
+
+        string[] roles = (requestedRoles.Count == 0 ? ["tank", "healer"] : requestedRoles)
+            .Select(role => role.ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        string? invalid = roles.FirstOrDefault(role => role is not ("tank" or "healer" or "dps"));
+        if (invalid is not null)
+            return $"Unknown party role '{invalid}'; use tank, healer or dps.";
+        uint limit = Math.Clamp(config.MaxBots, 1u, 3u);
+        List<BotProcess> active = ActiveFor(leader.CharacterId);
+        if (active.Count + roles.Length > limit)
+            return $"Party bots could not start: this would exceed MaxBots ({limit}) for {leader.Name}.";
+
+        string directory = Path.GetFullPath(config.ReportDirectory, AppContext.BaseDirectory);
+        try
+        {
+            Directory.CreateDirectory(directory);
+        }
+        catch (Exception exception)
+        {
+            return $"Party bots could not create their report directory: {exception.Message}";
+        }
+
+        int started = 0;
+        foreach (string role in roles)
+        {
+            int suffix = NextSuffix(active);
+            string stamp = $"{leader.CharacterId}-{role}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{suffix}";
+            string control = Path.Combine(directory, stamp + ".control");
+            try
+            {
+                if (File.Exists(control))
+                    File.Delete(control);
+                var start = new ProcessStartInfo("dotnet")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = AppContext.BaseDirectory
+                };
+                Add(start, botPath, "companion", "--leader", leader.Name, "--role", role,
+                    "--account-suffix", suffix.ToString(), "--faction", leader.Faction1.ToString().ToLowerInvariant(),
+                    "--auth", config.Auth, "--world", config.World, "--db", config.Database, "--tables", config.Tables,
+                    "--email", config.Email, "--report", Path.Combine(directory, stamp + ".json"),
+                    "--log", Path.Combine(directory, stamp + ".log"), "--control-file", control);
+                if (!string.IsNullOrWhiteSpace(config.Sts))
+                    Add(start, "--sts", config.Sts, "--password", config.Password);
+                else
+                    Add(start, "--token", config.Token);
+
+                Process? process = Process.Start(start);
+                if (process is null)
+                    throw new InvalidOperationException("Process.Start returned no process.");
+                var bot = new BotProcess(process, control, role, suffix);
+                active.Add(bot);
+                started++;
+                log.LogInformation("Started {Role} party bot process {ProcessId} for {Leader}.", role, process.Id, leader.Name);
+            }
+            catch (Exception exception)
+            {
+                log.LogError(exception, "Could not start {Role} party bot for {Leader}.", role, leader.Name);
+                if (started == 0)
+                    return $"Party bots could not start the {role}: {exception.Message}";
+                return $"Started {started} party bot(s), but the {role} could not start: {exception.Message}";
+            }
+        }
+        return $"Starting {string.Join(" and ", roles)} for {leader.Name}. Accept the first group invitation once; later companions request to join automatically.";
+    }
+
+    public string Dismiss(ulong leaderId)
+    {
+        if (!processes.TryGetValue(leaderId, out List<BotProcess>? bots) || bots.All(bot => bot.Process.HasExited))
+            return "There are no running party bots to dismiss.";
+        foreach (BotProcess bot in bots)
+            RequestDismiss(bot);
+        return $"Dismissing {bots.Count(bot => !bot.Process.HasExited)} party bot(s).";
+    }
+
+    public void Update(double elapsedSeconds)
+    {
+        updateElapsed += elapsedSeconds;
+        if (updateElapsed < 2d)
+            return;
+        updateElapsed = 0d;
+        foreach ((ulong leaderId, List<BotProcess> bots) in processes.ToArray())
+        {
+            if (PlayerManager.Instance.GetPlayer(leaderId) is null)
+                foreach (BotProcess bot in bots)
+                    RequestDismiss(bot);
+            foreach (BotProcess bot in bots.Where(bot => bot.DismissedAt is not null && !bot.Process.HasExited
+                && DateTimeOffset.UtcNow - bot.DismissedAt.Value > TimeSpan.FromSeconds(10)))
+            {
+                try
+                {
+                    bot.Process.Kill(entireProcessTree: true);
+                    log.LogWarning("Party bot process {ProcessId} did not obey dismiss within 10 seconds and was stopped.", bot.Process.Id);
+                }
+                catch (Exception exception)
+                {
+                    log.LogWarning(exception, "Could not stop party bot process {ProcessId}.", bot.Process.Id);
+                }
+            }
+            bots.RemoveAll(bot => bot.Process.HasExited);
+            if (bots.Count == 0)
+                processes.Remove(leaderId);
+        }
+    }
+
+    public void DismissAll()
+    {
+        foreach (List<BotProcess> bots in processes.Values)
+            foreach (BotProcess bot in bots)
+                RequestDismiss(bot);
+    }
+
+    private List<BotProcess> ActiveFor(ulong leaderId)
+    {
+        if (!processes.TryGetValue(leaderId, out List<BotProcess>? bots))
+        {
+            bots = [];
+            processes[leaderId] = bots;
+        }
+        bots.RemoveAll(bot => bot.Process.HasExited);
+        return bots;
+    }
+
+    private static int NextSuffix(IEnumerable<BotProcess> active)
+    {
+        HashSet<int> used = active.Select(bot => bot.Suffix).ToHashSet();
+        for (int suffix = 1; ; suffix++)
+            if (!used.Contains(suffix))
+                return suffix;
+    }
+
+    private void RequestDismiss(BotProcess bot)
+    {
+        if (bot.Process.HasExited || bot.DismissedAt is not null)
+            return;
+        try
+        {
+            File.WriteAllText(bot.ControlFile, "dismiss\n");
+            bot.DismissedAt = DateTimeOffset.UtcNow;
+        }
+        catch (Exception exception)
+        {
+            log.LogWarning(exception, "Could not signal party bot process {ProcessId} to dismiss.", bot.Process.Id);
+        }
+    }
+
+    private static void Add(ProcessStartInfo start, params string[] arguments)
+    {
+        foreach (string argument in arguments)
+            start.ArgumentList.Add(argument);
+    }
+}

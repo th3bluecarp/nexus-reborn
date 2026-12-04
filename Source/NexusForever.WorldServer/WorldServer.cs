@@ -26,6 +26,7 @@ using NexusForever.Shared.Configuration;
 using NexusForever.Telemetry;
 using NexusForever.WorldServer.Network;
 using NexusForever.WorldServer.Network.Internal.Handler;
+using NexusForever.WorldServer.PartyBots;
 using NexusForever.WorldServer.Service;
 using NexusForever.WorldServer.Telemetry.Metric;
 using NLog;
@@ -90,6 +91,8 @@ namespace NexusForever.WorldServer
                         .Bind(hb.Configuration.GetSection("Network"));
                     sc.AddOptions<RealmConfig>()
                         .Bind(hb.Configuration.GetSection("Realm"));
+                    sc.AddOptions<PartyBotsConfig>()
+                        .Bind(hb.Configuration.GetSection("Realm:PartyBots"));
                     sc.AddOptions<ScriptConfig>()
                         .Bind(hb.Configuration.GetSection("Script"));
 

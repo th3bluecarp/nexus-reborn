@@ -1,8 +1,37 @@
 using System.Net;
+using System.Numerics;
 
 namespace NexusForever.Bot;
 
 internal sealed record PrepOptions(string Database, string Email, string Password);
+
+internal enum CompanionRole
+{
+    Tank,
+    Healer,
+    Dps
+}
+
+internal interface IPartyModeOptions
+{
+    RunOptions Run { get; }
+}
+
+internal sealed record CompanionOptions(
+    RunOptions Run,
+    string Leader,
+    CompanionRole Role,
+    int AccountSuffix,
+    string? ControlFile) : IPartyModeOptions;
+
+internal sealed record LeaderStandinOptions(
+    RunOptions Run,
+    ushort WorldId,
+    Vector3 Position,
+    uint Level,
+    int CompanionCount,
+    int KillCount,
+    uint CreatureId) : IPartyModeOptions;
 
 internal sealed record RunOptions(
     IReadOnlyList<ushort> QuestIds,
@@ -89,6 +118,8 @@ internal static class CliOptions
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
           NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot companion --leader <name> --role tank|healer|dps [--account-suffix <n>] [--faction exile|dominion] [--control-file <path>] <connection options from run>
+          NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--faction exile|dominion] <connection options from run>
 
         Path missions of a zone run (--paths 1). The run has one budget, --max-minutes: the quests come first and the
         missions get what is left, each mission 6 minutes at most (settler hub missions 15).
@@ -115,8 +146,78 @@ internal static class CliOptions
             "prep" => ParsePrep(values),
             "run" => ParseRun(values),
             "info" => ParseInfo(values),
+            "companion" => ParseCompanion(values),
+            "leader-standin" => ParseLeaderStandin(values),
             _ => throw new ArgumentException(Usage)
         };
+    }
+
+    private static CompanionOptions ParseCompanion(Dictionary<string, string> values)
+    {
+        string leader = Required(values, "leader").Trim();
+        CompanionRole role = Required(values, "role").ToLowerInvariant() switch
+        {
+            "tank" => CompanionRole.Tank,
+            "healer" => CompanionRole.Healer,
+            "dps" => CompanionRole.Dps,
+            _ => throw new ArgumentException("--role must be tank, healer or dps.")
+        };
+        if (!int.TryParse(values.GetValueOrDefault("account-suffix", "1"), out int suffix) || suffix < 0)
+            throw new ArgumentException("--account-suffix must be zero or a positive integer.");
+        string? controlFile = values.GetValueOrDefault("control-file");
+        RunOptions run = ParsePartyRun(values, "leader", "role", "account-suffix", "control-file");
+        run = run with { Email = ApplyAccountSuffix(run.Email, suffix) };
+        return new CompanionOptions(run, leader, role, suffix, string.IsNullOrWhiteSpace(controlFile) ? null : controlFile);
+    }
+
+    private static LeaderStandinOptions ParseLeaderStandin(Dictionary<string, string> values)
+    {
+        if (!ushort.TryParse(Required(values, "world-id"), out ushort worldId) || worldId == 0)
+            throw new ArgumentException("--world-id must be a positive 16-bit integer.");
+        if (!float.TryParse(Required(values, "x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+            || !float.TryParse(Required(values, "y"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y)
+            || !float.TryParse(Required(values, "z"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+            throw new ArgumentException("--x, --y and --z must be invariant-culture numbers.");
+        if (!int.TryParse(Required(values, "companions"), out int companions) || companions is < 1 or > 3)
+            throw new ArgumentException("--companions must be from 1 through 3.");
+        if (!int.TryParse(Required(values, "kills"), out int kills) || kills < 1)
+            throw new ArgumentException("--kills must be positive.");
+        if (!uint.TryParse(Required(values, "creature"), out uint creatureId) || creatureId == 0)
+            throw new ArgumentException("--creature must be positive.");
+        if (!uint.TryParse(values.GetValueOrDefault("level", "1"), out uint level) || level is < 1 or > 50)
+            throw new ArgumentException("--level must be from 1 through 50.");
+        RunOptions run = ParsePartyRun(values, "world-id", "x", "y", "z", "level", "companions", "kills", "creature");
+        return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId);
+    }
+
+    private static RunOptions ParsePartyRun(Dictionary<string, string> values, params string[] modeKeys)
+    {
+        var runValues = new Dictionary<string, string>(values, StringComparer.OrdinalIgnoreCase);
+        foreach (string key in modeKeys)
+            runValues.Remove(key);
+
+        BotFaction faction = runValues.GetValueOrDefault("faction", "exile").ToLowerInvariant() switch
+        {
+            "exile" => BotFaction.Exile,
+            "dominion" => BotFaction.Dominion,
+            _ => throw new ArgumentException("--faction must be exile or dominion.")
+        };
+        runValues.Remove("faction");
+        runValues["quest"] = "none";
+        runValues["start"] = "arkship";
+        if (!runValues.ContainsKey("max-minutes"))
+            runValues["max-minutes"] = "720";
+
+        RunOptions run = ParseRun(runValues);
+        return run with { Faction = faction };
+    }
+
+    private static string ApplyAccountSuffix(string email, int suffix)
+    {
+        if (email.Contains("{0}", StringComparison.Ordinal))
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, email, suffix);
+        int at = email.IndexOf('@');
+        return at > 0 ? $"{email[..at]}{suffix}{email[at..]}" : email + suffix;
     }
 
     private static InfoOptions ParseInfo(Dictionary<string, string> values)

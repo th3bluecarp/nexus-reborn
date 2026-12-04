@@ -5,6 +5,7 @@ using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Prerequisite;
 using NexusForever.Game.Static.Quest;
 using NexusForever.Game.Static.Reputation;
+using NexusForever.Game.Static.Spell;
 using NexusForever.GameTable;
 using NexusForever.GameTable.Model;
 
@@ -164,6 +165,9 @@ internal sealed class BotGameData
     private readonly GameTable<QuestObjectiveEntry> objectives;
     private readonly GameTable<Creature2Entry> creatures;
     private readonly GameTable<Spell4Entry> spells;
+    private readonly GameTable<Spell4EffectsEntry> spellEffects;
+    private readonly Lazy<ILookup<uint, Spell4Entry>> spellsByBase;
+    private readonly Lazy<ILookup<uint, Spell4EffectsEntry>> effectsBySpell;
     private readonly GameTable<Creature2DifficultyEntry> creatureDifficulties;
     private readonly GameTable<Item2Entry> items;
     private readonly GameTable<CharacterCreationEntry> characterCreations;
@@ -220,7 +224,7 @@ internal sealed class BotGameData
         questActivationItems = new Lazy<Dictionary<uint, uint>>(() =>
         {
             var map = new Dictionary<uint, uint>();
-            foreach (Item2Entry item in items.Entries.Where(item => item.Quest2IdActivation != 0u).OrderBy(item => item.Id))
+            foreach (Item2Entry item in items.Entries.OfType<Item2Entry>().Where(item => item.Quest2IdActivation != 0u).OrderBy(item => item.Id))
                 map.TryAdd(item.Quest2IdActivation, item.Id);
             return map;
         });
@@ -239,6 +243,13 @@ internal sealed class BotGameData
                     group => group.Key,
                     group => group.Select(pair => pair.CreatureId).Distinct().Order().ToArray()));
         spells = Load<Spell4Entry>(tablePath, "Spell4.tbl");
+        spellEffects = Load<Spell4EffectsEntry>(tablePath, "Spell4Effects.tbl");
+        spellsByBase = new Lazy<ILookup<uint, Spell4Entry>>(() => spells.Entries
+            .Where(entry => entry is not null)
+            .ToLookup(entry => entry.Spell4BaseIdBaseSpell));
+        effectsBySpell = new Lazy<ILookup<uint, Spell4EffectsEntry>>(() => spellEffects.Entries
+            .Where(entry => entry is not null)
+            .ToLookup(entry => entry.SpellId));
         creatureDifficulties = Load<Creature2DifficultyEntry>(tablePath, "Creature2Difficulty.tbl");
         items = Load<Item2Entry>(tablePath, "Item2.tbl");
         characterCreations = Load<CharacterCreationEntry>(tablePath, "CharacterCreation.tbl");
@@ -1678,20 +1689,20 @@ internal sealed class BotGameData
         return result.Distinct().ToArray();
     }
 
-    public CharacterCreationEntry GetBotCharacterCreation(BotCharacterStart start, BotFaction faction)
+    public CharacterCreationEntry GetBotCharacterCreation(BotCharacterStart start, BotFaction faction, Class characterClass = BotClass)
     {
         Faction requiredFaction = faction == BotFaction.Exile ? Faction.Exile : Faction.Dominion;
         CharacterCreationEntry[] candidates = characterCreations.Entries
             .Where(entry => entry.Enabled
                 && entry.FactionId == requiredFaction
-                && entry.ClassId == (uint)Class.Warrior
+                && entry.ClassId == (uint)characterClass
                 && entry.Sex == Sex.Male)
             .ToArray();
 
         // "Novice" start: entry 467, level 1, world 3460 (arkship). Nexus start: entry 339, level 3, straight into Northern Wilds.
         CharacterCreationStart required = start == BotCharacterStart.Nexus ? CharacterCreationStart.Nexus : CharacterCreationStart.PreTutorial;
         return candidates.FirstOrDefault(entry => entry.CharacterCreationStartEnum == required)
-            ?? throw new BotFailureException($"No enabled {requiredFaction} male Warrior {required} CharacterCreation entry was found.");
+            ?? throw new BotFailureException($"No enabled {requiredFaction} male {characterClass} {required} CharacterCreation entry was found.");
     }
 
     public WorldLocation2Entry GetWorldLocation(uint id)
@@ -1938,6 +1949,25 @@ internal sealed class BotGameData
 
     public uint GetSpellCooldownMs(uint spellId)
         => spells.GetEntry(spellId)?.SpellCoolDown ?? 0u;
+
+    public bool IsHealingSpellBase(uint spell4BaseId)
+        => SpellEffects(spell4BaseId).Any(effect =>
+            (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
+            && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ExplicitTarget));
+
+    public bool IsTauntSpellBase(uint spell4BaseId)
+        => SpellEffects(spell4BaseId).Any(effect => effect.EffectType == SpellEffectType.ThreatModification
+            && effect.DataBits00 == 5u
+            && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ExplicitTarget));
+
+    public IReadOnlyList<uint> Spell4IdsForBase(uint spell4BaseId)
+        => spellsByBase.Value[spell4BaseId]
+            .OrderBy(spell => spell.TierIndex)
+            .Select(spell => spell.Id)
+            .ToArray();
+
+    private IEnumerable<Spell4EffectsEntry> SpellEffects(uint spell4BaseId)
+        => spellsByBase.Value[spell4BaseId].SelectMany(spell => effectsBySpell.Value[spell.Id]);
 
     private static GameTable<T> Load<T>(string directory, string name) where T : class, new()
         => new(RequiredPath(directory, name));

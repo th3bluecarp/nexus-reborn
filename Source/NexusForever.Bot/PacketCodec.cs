@@ -65,7 +65,17 @@ internal sealed record LootItemInfo(
     uint StaticId,
     uint Amount,
     bool CanLoot,
+    bool RequiresRoll,
     bool Delivered);
+internal sealed record PartyIdentity(ushort RealmId, ulong CharacterId);
+internal sealed record PartyGroupMember(PartyIdentity Identity, string Name, byte Level, ushort WorldZoneId, uint GroupIndex);
+internal sealed record PartyGroupJoin(ulong GroupId, PartyIdentity Leader, IReadOnlyList<PartyGroupMember> Members);
+internal sealed record PartyPosition(PartyIdentity Identity, Vector3 Position, ushort WorldId, uint WorldZoneId, uint Flags);
+internal sealed record PartyMemberStat(PartyIdentity Identity, byte Level, float Health, float MaxHealth);
+internal sealed record PartyChat(ChatChannelType Channel, PartyIdentity From, string FromName, string Text);
+internal sealed record PartyInvite(ulong GroupId, IReadOnlyList<string> MemberNames);
+internal sealed record PartyMemberFlags(PartyIdentity Identity, uint Flags);
+internal sealed record PartyKnownSpell(uint Spell4BaseId, byte Tier, byte SpecIndex, bool Active = true);
 internal sealed record LootNotification(uint OwnerUnitId, IReadOnlyList<LootItemInfo> Items);
 internal sealed record LootGrant(uint OwnerUnitId, uint LooterUnitId, LootItemInfo Item);
 internal sealed record PathInitialiseInfo(
@@ -162,6 +172,58 @@ internal static class PacketCodec
         writer.WriteStringWide(command);
         writer.Write((byte)0, 5);
         writer.Write(messageId);
+    });
+
+    public static byte[] ClientPartyChat(string text, ushort messageId) => Write(writer =>
+    {
+        writer.Write(ChatChannelType.Party, 14);
+        writer.Write(0ul);
+        writer.WriteStringWide(text);
+        writer.Write((byte)0, 5);
+        writer.Write(messageId);
+    });
+
+    public static byte[] ClientGroupRequestJoin(string name) => Write(writer =>
+    {
+        writer.WriteStringWide(name);
+        writer.WriteStringWide("");
+    });
+
+    public static byte[] ClientGroupInviteResponse(ulong groupId, bool accept) => Write(writer =>
+    {
+        writer.Write(groupId);
+        writer.Write(accept);
+        writer.Write(0u);
+    });
+
+    public static byte[] ClientGroupLeave(ulong groupId) => Write(writer =>
+    {
+        writer.Write(groupId);
+        writer.Write(false);
+    });
+
+    public static byte[] ClientGroupRequestJoinResponse(ulong groupId, string inviteeName, bool accept) => Write(writer =>
+    {
+        writer.Write(groupId);
+        writer.Write(accept);
+        writer.WriteStringWide(inviteeName);
+    });
+
+    public static byte[] ClientLootRollPass(uint ownerUnitId, uint lootUnitId) => Write(writer =>
+    {
+        writer.Write(ownerUnitId);
+        writer.Write(lootUnitId);
+        writer.Write(LootRollAction.Pass, 2);
+    });
+
+    public static byte[] ClientPartyActionSet(byte specIndex, IReadOnlyList<uint> spell4BaseIds) => Write(writer =>
+    {
+        writer.Write((byte)spell4BaseIds.Count, 4);
+        foreach (uint spell4BaseId in spell4BaseIds)
+            writer.Write(spell4BaseId);
+        writer.Write(specIndex, 3);
+        writer.Write((byte)0, 5); // no tier changes
+        writer.Write((byte)0, 7); // no AMP changes
     });
 
     public static byte[] ClientEntityInteract(uint guid, InteractionType type) => Write(writer =>
@@ -695,20 +757,127 @@ internal static class PacketCodec
     public static (uint Position, uint WaitSeconds, bool IsGuest) ParseQueueStatus(byte[] body) => Read(body, reader =>
         (reader.ReadUInt(), reader.ReadUInt(), reader.ReadBit()));
 
-    public static string ParseServerChatText(byte[] body) => Read(body, reader =>
+    public static PartyGroupJoin ParseGroupJoin(byte[] body) => Read(body, reader =>
     {
-        _ = reader.ReadEnum<ChatChannelType>(14);
+        _ = ReadPartyIdentity(reader); // packet recipient
+        ulong groupId = reader.ReadULong();
+        _ = reader.ReadUInt(); // GroupFlags
+        int memberCount = reader.ReadInt();
+        _ = reader.ReadUInt(); // max group size
+        _ = reader.ReadByte(3); // loot rule
+        _ = reader.ReadByte(3);
+        _ = reader.ReadByte(4);
+        _ = reader.ReadByte(2);
+        var members = new List<PartyGroupMember>(memberCount);
+        for (int i = 0; i < memberCount; i++)
+            members.Add(ReadPartyGroupMember(reader));
+        PartyIdentity leader = ReadPartyIdentity(reader);
+        _ = reader.ReadUShort(14); // realm id repeated by the protocol
+        int markerCount = reader.ReadInt();
+        for (int i = 0; i < markerCount; i++)
+        {
+            _ = reader.ReadUInt();
+            _ = reader.ReadUInt();
+        }
+        return new PartyGroupJoin(groupId, leader, members);
+    });
+
+    public static IReadOnlyList<PartyKnownSpell> ParseAbilityBook(byte[] body) => Read(body, reader =>
+    {
+        uint count = reader.ReadUInt();
+        var spells = new List<PartyKnownSpell>(checked((int)count));
+        for (uint i = 0; i < count; i++)
+            spells.Add(new PartyKnownSpell(reader.ReadUInt(18), reader.ReadByte(4), reader.ReadByte(3)));
+        return spells;
+    });
+
+    public static PartyKnownSpell ParseSpellUpdate(byte[] body) => Read(body, reader =>
+        new PartyKnownSpell(reader.ReadUInt(18), reader.ReadByte(4), reader.ReadByte(3), reader.ReadBit()));
+
+    public static PartyInvite ParseGroupInvite(byte[] body) => Read(body, reader =>
+    {
+        ulong groupId = reader.ReadULong();
+        _ = reader.ReadUInt();
+        _ = reader.ReadUInt();
+        int count = reader.ReadInt();
+        var names = new List<string>(count);
+        for (int i = 0; i < count; i++)
+            names.Add(ReadPartyGroupCharacter(reader).Name);
+        return new PartyInvite(groupId, names);
+    });
+
+    public static PartyMemberFlags ParseGroupMemberFlags(byte[] body) => Read(body, reader =>
+    {
+        _ = reader.ReadULong();
+        _ = reader.ReadUInt();
+        PartyIdentity identity = ReadPartyIdentity(reader);
+        uint flags = reader.ReadUInt();
+        return new PartyMemberFlags(identity, flags);
+    });
+
+    public static PartyIdentity ParseGroupRemovedIdentity(byte[] body) => Read(body, reader =>
+    {
+        _ = reader.ReadULong();
+        _ = reader.ReadUInt();
+        return ReadPartyIdentity(reader);
+    });
+
+    public static PartyGroupMember ParseGroupMemberAdd(byte[] body) => Read(body, reader =>
+    {
+        _ = reader.ReadULong();
+        _ = reader.ReadUInt();
+        return ReadPartyGroupMember(reader);
+    });
+
+    public static (ulong GroupId, PartyGroupMember Member) ParseGroupJoinRequest(byte[] body) => Read(body, reader =>
+        (reader.ReadULong(), ReadPartyGroupMember(reader)));
+
+    public static IReadOnlyList<PartyPosition> ParseGroupPositions(byte[] body) => Read(body, reader =>
+    {
+        _ = reader.ReadULong();
+        ushort worldId = reader.ReadUShort(15);
+        uint count = reader.ReadUInt();
+        PartyIdentity[] identities = Enumerable.Range(0, checked((int)count)).Select(_ => ReadPartyIdentity(reader)).ToArray();
+        Vector3[] positions = Enumerable.Range(0, checked((int)count)).Select(_ => reader.ReadVector3()).ToArray();
+        uint[] zones = Enumerable.Range(0, checked((int)count)).Select(_ => reader.ReadUInt()).ToArray();
+        uint[] flags = Enumerable.Range(0, checked((int)count)).Select(_ => reader.ReadUInt()).ToArray();
+        return identities.Select((identity, i) => new PartyPosition(identity, positions[i], worldId, zones[i], flags[i])).ToArray();
+    });
+
+    public static PartyMemberStat ParseGroupMemberStat(byte[] body) => Read(body, reader =>
+    {
+        _ = reader.ReadULong();
+        PartyIdentity identity = ReadPartyIdentity(reader);
+        byte level = reader.ReadByte(7);
+        _ = reader.ReadByte(7);
+        _ = reader.ReadUInt(17);
+        _ = reader.ReadUShort();
+        for (int i = 0; i < 5; i++)
+        {
+            _ = reader.ReadUShort();
+            _ = reader.ReadByte();
+        }
+        float health = reader.ReadPackedFloat();
+        float maxHealth = reader.ReadPackedFloat();
+        return new PartyMemberStat(identity, level, health, maxHealth);
+    });
+
+    public static PartyChat ParseServerChat(byte[] body) => Read(body, reader =>
+    {
+        ChatChannelType channel = reader.ReadEnum<ChatChannelType>(14);
         _ = reader.ReadULong();
         _ = reader.ReadBit();
         _ = reader.ReadBit();
         _ = reader.ReadBit();
-        _ = reader.ReadUShort(14);
-        _ = reader.ReadULong();
-        _ = reader.ReadWideString();
+        PartyIdentity from = ReadPartyIdentity(reader);
+        string fromName = reader.ReadWideString();
         _ = reader.ReadWideString();
         _ = reader.ReadByte(3);
-        return reader.ReadWideString();
+        string text = reader.ReadWideString();
+        return new PartyChat(channel, from, fromName, text);
     });
+
+    public static string ParseServerChatText(byte[] body) => ParseServerChat(body).Text;
 
     public static string TeleportCommand(Spawn spawn, bool includeWorld)
     {
@@ -810,7 +979,7 @@ internal static class PacketCodec
         uint staticId = reader.ReadUInt();
         uint amount = reader.ReadUInt();
         bool canLoot = reader.ReadBit();
-        _ = reader.ReadBit(); // RequiresRoll
+        bool requiresRoll = reader.ReadBit();
         _ = reader.ReadBit(); // OnlyMasterLootable
         bool delivered = reader.ReadBit();
         _ = reader.ReadUInt(); // RollTime
@@ -823,6 +992,55 @@ internal static class PacketCodec
             _ = reader.ReadUShort(14); // Identity.RealmId
             _ = reader.ReadULong(); // Identity.Id
         }
-        return new LootItemInfo(lootUnitId, type, staticId, amount, canLoot, delivered);
+        return new LootItemInfo(lootUnitId, type, staticId, amount, canLoot, requiresRoll, delivered);
+    }
+
+    private static PartyIdentity ReadPartyIdentity(GamePacketReader reader)
+        => new(reader.ReadUShort(14), reader.ReadULong());
+
+    private static PartyGroupMember ReadPartyGroupMember(GamePacketReader reader)
+    {
+        PartyIdentity identity = ReadPartyIdentity(reader);
+        _ = reader.ReadUInt(); // GroupMemberInfoFlags
+        (string Name, byte Level, ushort WorldZoneId) character = ReadPartyGroupCharacter(reader);
+        uint groupIndex = reader.ReadUInt();
+        return new PartyGroupMember(identity, character.Name, character.Level, character.WorldZoneId, groupIndex);
+    }
+
+    private static (string Name, byte Level, ushort WorldZoneId) ReadPartyGroupCharacter(GamePacketReader reader)
+    {
+        string name = reader.ReadWideString();
+        _ = reader.ReadUShort(14); // faction
+        _ = reader.ReadUShort(14); // race
+        _ = reader.ReadUShort(14); // class
+        _ = reader.ReadByte(2); // sex
+        byte level = reader.ReadByte(7);
+        _ = reader.ReadByte(7); // effective level
+        _ = reader.ReadByte(3); // path
+        _ = reader.ReadUInt(17);
+        _ = reader.ReadUShort();
+        for (int i = 0; i < 5; i++)
+        {
+            _ = reader.ReadUShort();
+            _ = reader.ReadByte();
+        }
+        _ = ReadPartyIdentity(reader); // mentoring target (zero identity when absent)
+        _ = reader.ReadUInt();
+        for (int i = 0; i < 12; i++)
+            _ = reader.ReadUShort();
+        _ = reader.ReadUShort(14); // realm
+        ushort worldZoneId = reader.ReadUShort(15);
+        _ = reader.ReadUInt(); // map
+        _ = reader.ReadUInt(); // phase
+        _ = reader.ReadBit();
+        _ = reader.ReadUInt();
+        _ = reader.ReadUInt();
+        int unknownCount = reader.ReadInt();
+        for (int i = 0; i < unknownCount; i++)
+        {
+            _ = reader.ReadUShort(15);
+            _ = reader.ReadUShort();
+        }
+        return (name, level, worldZoneId);
     }
 }

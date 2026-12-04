@@ -36,6 +36,20 @@
         "CreatureMoveSpeedOverrideOnDatabaseSpawns": true,
         "MovingCreatureAggro": true,
         "PatrolResume": true,
+        "PartyBots": {
+            "Enabled": false,
+            "BotPath": "NexusForever.Bot.dll",
+            "MaxBots": 3,
+            "Sts": "127.0.0.1:6600",
+            "Auth": "127.0.0.1:23115",
+            "World": "127.0.0.1:24000",
+            "Database": "",
+            "Tables": "tbl",
+            "Email": "partybot{0}@localhost",
+            "Password": "",
+            "Token": "",
+            "ReportDirectory": "party-bots"
+        },
         "Map": {
             "MapPath": "map",
             "PrecacheBaseMaps": [

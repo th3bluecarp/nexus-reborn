@@ -11,7 +11,7 @@ using NexusForever.Network.World.Message.Static;
 
 namespace NexusForever.Bot;
 
-internal sealed class BotRunner
+internal sealed partial class BotRunner
 {
     private static readonly TimeSpan DefaultStepTimeout = TimeSpan.FromSeconds(75); // cross-world teleports wait on the server loading map grids
     private static readonly TimeSpan CombatTimeout = TimeSpan.FromSeconds(300);
@@ -52,6 +52,7 @@ internal sealed class BotRunner
     private const int StuckAbilityRestrictionResultLimit = 20;
 
     private readonly RunOptions options;
+    private readonly IPartyModeOptions? partyMode;
     private readonly RunReport report;
     private readonly BotLog log;
     private readonly EntityTracker entities = new();
@@ -74,6 +75,7 @@ internal sealed class BotRunner
     private uint infrastructureResourcePickups;
     private readonly List<string> objectiveCastResultDetails = [];
     private readonly Dictionary<byte, ushort[]> actionSetCombatSlots = [];
+    private readonly Dictionary<byte, ActionSetSlot[]> actionSetSpellSlots = [];
     private readonly HashSet<uint> finishedCombatSpellIds = [];
     private readonly Dictionary<ushort, DateTimeOffset> combatSlotBusyUntil = [];
     private readonly HashSet<ushort> combatSlotDiscoveryLoggedQuests = [];
@@ -348,8 +350,17 @@ internal sealed class BotRunner
         report.PathName = options.Path.ToString().ToLowerInvariant();
     }
 
+    public BotRunner(IPartyModeOptions partyMode, RunReport report, BotLog log)
+        : this(partyMode.Run, report, log)
+    {
+        this.partyMode = partyMode;
+    }
+
     public async Task<int> RunAsync()
     {
+        if (partyMode is not null)
+            return await RunPartyModeAsync(partyMode);
+
         using var wholeRun = new CancellationTokenSource(TimeSpan.FromMinutes(options.MaxMinutes));
         DateTimeOffset runStarted = DateTimeOffset.UtcNow;
         wholeRunToken = wholeRun.Token;
@@ -679,7 +690,13 @@ internal sealed class BotRunner
 
     private async Task<string> CreateCharacterAsync(CancellationToken cancellationToken)
     {
-        CharacterCreationEntry creation = RequireGameData().GetBotCharacterCreation(options.Start, options.Faction);
+        Class characterClass = partyMode switch
+        {
+            CompanionOptions { Role: CompanionRole.Tank } => Class.Engineer,
+            CompanionOptions { Role: CompanionRole.Healer } => Class.Medic,
+            _ => Class.Warrior
+        };
+        CharacterCreationEntry creation = RequireGameData().GetBotCharacterCreation(options.Start, options.Faction, characterClass);
         for (int attempt = 1; attempt <= 5; attempt++)
         {
             // --keep-character: a named character that stays on the account (the GUI click-through logs in as it)
@@ -7677,6 +7694,7 @@ internal sealed class BotRunner
     {
         try
         {
+            await HandlePartyPacketAsync(packet, cancellationToken);
             RecordResurrectionPacketAfterAccept(packet.Opcode);
             switch (packet.Opcode)
             {
@@ -7756,13 +7774,16 @@ internal sealed class BotRunner
                 case GameMessageOpcode.ServerActionSet:
                 {
                     ActionSetInfo actionSet = PacketCodec.ParseActionSet(packet.Body);
-                    actionSetCombatSlots[actionSet.SpecIndex] = actionSet.Slots
+                    ActionSetSlot[] spellSlots = actionSet.Slots
                         .Where(slot => slot.BagIndex < 8
                             && slot.ShortcutType == ShortcutType.SpellbookItem
                             && slot.ObjectId != 0u)
+                        .OrderBy(slot => slot.BagIndex)
+                        .ToArray();
+                    actionSetSpellSlots[actionSet.SpecIndex] = spellSlots;
+                    actionSetCombatSlots[actionSet.SpecIndex] = spellSlots
                         .Select(slot => slot.BagIndex)
                         .Distinct()
-                        .Order()
                         .ToArray();
                     LogCombatSlotDiscovery();
                     break;

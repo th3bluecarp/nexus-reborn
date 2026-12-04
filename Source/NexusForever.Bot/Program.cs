@@ -25,6 +25,14 @@ internal static class Program
                     var runner = new BotRunner(run, report, log);
                     return await runner.RunAsync();
                 }
+                case IPartyModeOptions party:
+                {
+                    RunOptions run = party.Run;
+                    var report = new RunReport { QuestId = 0 };
+                    await using var log = new BotLog(run.Log);
+                    var runner = new BotRunner(party, report, log);
+                    return await runner.RunAsync();
+                }
                 default:
                     throw new ArgumentException(CliOptions.Usage);
             }

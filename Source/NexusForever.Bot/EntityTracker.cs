@@ -20,7 +20,12 @@ internal sealed record TrackedEntity(
     byte? QuestChecklistIdx,
     uint? Level,
     uint? Health,
-    uint? MaxHealth);
+    uint? MaxHealth,
+    ulong? CharacterId = null,
+    string? Name = null,
+    ulong? GroupId = null);
+
+internal sealed record TrackedPlayerModel(ulong CharacterId, string Name, ulong GroupId);
 
 internal sealed record EntityPropertiesUpdate(uint UnitId, uint? MaxHealth);
 
@@ -100,6 +105,18 @@ internal sealed class EntityTracker
         if (!positionPaths.TryGetValue(guid, out TrackedPositionPath? path))
             return entity;
         return entity with { Position = CalculatePathPosition(path) };
+    }
+
+    public TrackedEntity? FindPlayer(ulong characterId)
+    {
+        TrackedEntity? entity = entities.Values.FirstOrDefault(entity => entity.CharacterId == characterId);
+        return entity is null ? null : Get(entity.Guid);
+    }
+
+    public TrackedEntity? FindPlayer(string name)
+    {
+        TrackedEntity? entity = entities.Values.FirstOrDefault(entity => string.Equals(entity.Name, name, StringComparison.OrdinalIgnoreCase));
+        return entity is null ? null : Get(entity.Guid);
     }
 
     /// <summary>
@@ -334,7 +351,7 @@ internal sealed class EntityTracker
 
         uint guid = reader.ReadUInt();
         EntityType type = reader.ReadEnum<EntityType>(6);
-        (uint? creatureId, byte? questChecklistIdx) = ReadEntityModel(reader, type);
+        (uint? creatureId, byte? questChecklistIdx, TrackedPlayerModel? player) = ReadEntityModel(reader, type);
         EntityCreateFlag createFlags = reader.ReadEnum<EntityCreateFlag>(8);
         byte statCount = reader.ReadByte(5);
         uint? level = null;
@@ -382,7 +399,10 @@ internal sealed class EntityTracker
             questChecklistIdx,
             level,
             health,
-            maxHealth);
+            maxHealth,
+            player?.CharacterId,
+            player?.Name,
+            player?.GroupId);
         entities[guid] = entity;
         createSerials[guid] = ++lastCreateSerial;
         return entity;
@@ -606,12 +626,13 @@ internal sealed class EntityTracker
     /// is required even for the eight models without a CreatureId because CreateFlags, stats and
     /// movement commands follow immediately after it in ServerEntityCreate.
     /// </summary>
-    private static (uint? CreatureId, byte? QuestChecklistIdx) ReadEntityModel(
+    private static (uint? CreatureId, byte? QuestChecklistIdx, TrackedPlayerModel? Player) ReadEntityModel(
         GamePacketReader reader,
         EntityType type)
     {
         uint? creatureId = null;
         byte? questChecklistIdx = null;
+        TrackedPlayerModel? player = null;
 
         switch (type)
         {
@@ -677,7 +698,7 @@ internal sealed class EntityTracker
                 _ = reader.ReadByte(4);
                 break;
             case EntityType.Player:
-                ReadPlayerModel(reader);
+                player = ReadPlayerModel(reader);
                 break;
             case EntityType.Trigger:
                 ReadTriggerModel(reader);
@@ -729,7 +750,7 @@ internal sealed class EntityTracker
                 throw new InvalidDataException($"Unknown entity type {(int)type}.");
         }
 
-        return (creatureId, questChecklistIdx);
+        return (creatureId, questChecklistIdx, player);
     }
 
     private static void ReadPassengers(GamePacketReader reader)
@@ -779,15 +800,15 @@ internal sealed class EntityTracker
         _ = reader.ReadUShort(14);
     }
 
-    private static void ReadPlayerModel(GamePacketReader reader)
+    private static TrackedPlayerModel ReadPlayerModel(GamePacketReader reader)
     {
-        _ = reader.ReadULong();
+        ulong characterId = reader.ReadULong();
         _ = reader.ReadUShort(14);
-        _ = reader.ReadWideString();
+        string name = reader.ReadWideString();
         _ = reader.ReadByte(5);
         _ = reader.ReadByte(5);
         _ = reader.ReadByte(2);
-        _ = reader.ReadULong();
+        ulong groupId = reader.ReadULong();
 
         byte petCount = reader.ReadByte();
         for (int i = 0; i < petCount; i++)
@@ -807,5 +828,6 @@ internal sealed class EntityTracker
         _ = reader.ReadByte(3);
         _ = reader.ReadByte();
         _ = reader.ReadUShort(14);
+        return new TrackedPlayerModel(characterId, name, groupId);
     }
 }

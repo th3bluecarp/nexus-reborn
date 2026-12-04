@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using NexusForever.Shared;
 using NexusForever.WorldServer.Command;
+using NexusForever.WorldServer.PartyBots;
 
 namespace NexusForever.WorldServer
 {
@@ -10,6 +11,7 @@ namespace NexusForever.WorldServer
         {
             sc.AddSingletonLegacy<ICommandManager, CommandManager>();
             sc.AddSingletonLegacy<ILoginQueueManager, LoginQueueManager>();
+            sc.AddSingleton<PartyBotManager>();
         }
     }
 }

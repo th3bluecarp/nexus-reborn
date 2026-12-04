@@ -2,6 +2,17 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-12-03, party bots first slice
+
+Not deployed or run against a game server. The full solution compiles in the required SDK container; live group packets, movement, spell ids/effects and child-process lifecycle remain unproven. Study and handoff: `specs/party-study.md`, `specs/party-report.md`.
+
+- **The headless client has separate companion and leader-standin modes.** `companion --leader NAME --role tank|healer|dps` prepares its own suffixed bot account, creates an Engineer/Medic/Warrior of the leader's faction, requests or accepts a group, matches the leader's level, follows, assists only damage-proven group combat, passes loot rolls, avoids quest/loot actions, recovers after death and obeys party `stay`, `follow`, `dismiss`. Existing modes do not enter this runner.
+- **One acceptance admits a default pair when Brian is solo.** The first companion invites him through the existing request protocol and, as protocol leader, admits later companion requests. A simultaneous bot stranded in its own unanswered request group leaves and retries. If Brian already leads a group, the existing group leader approval rules still apply.
+- **Roles use real learned abilities.** Tank prioritizes the hostile damaging the weakest member and puts an explicit-target mode-5 threat-add first when learned; healer stays about 20 m away and uses learned explicit-target Heal/HealShields below 80%, else damage; DPS prefers the leader's damage-proven target, else lowest health. Spell4 ids come from the configured tables and are logged; no fake heal or hard-coded id was added.
+- **Owner cheat command and non-blocking supervisor.** `!party summon [tank] [healer] [dps]` (default tank/healer) and `!party dismiss` use the existing character-level cheat permission. `Realm:PartyBots` is disabled by default, validates the dll/config, caps each leader at `MaxBots` (at most three), starts with `ProcessStartInfo.ArgumentList`, signals dismissal by control file on command/logout and kills only an unresponsive owned process after 10 s. Missing dll/config returns chat text instead of throwing through the world loop.
+- **Automated scenario entry point.** `leader-standin` waits for N companions, kills K requested visible creatures, moves 60 m between kills and says `dismiss`, so three processes can exercise join/follow/assist/heal/dismiss later without a client.
+- **No content rules changed.** Group mob strength, kill/quest credit, 100 m group reward range, XP and loot are untouched. Every movement/combat/process approximation is recorded in `SEMANTICS.md`; tracker row added to `parity.csv`.
+
 ## 2026-12-03, Batch 16
 
 Deployed to the test server on 2026-12-03 16:20 (branch b16, b2c0dfc7). Test bot the same evening: zone 35 on all four paths 36 passed, 2 skipped, 0 failed each and every path mission passed, the same as on Batch 15; every level raise was confirmed by the server. Zone 13 Soldier: all 16 path missions passed (Batch 15: 14 of 16; the four holdouts ended in Success with rests between waves), 85 quests passed, 0 failed, 59 skipped, 1 unfinished at the run budget (Batch 15: 90 passed; the five quests fewer were not reached inside the 115 minutes because the missions now take longer, none failed). World server log of that run: 1 error (a bot packet for a spell without a client-side interaction; 4 in the Batch 15 run). Not yet checked with a real client. Evidence: `specs/b16-report.md`.

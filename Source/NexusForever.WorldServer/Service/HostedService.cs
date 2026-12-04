@@ -40,6 +40,7 @@ using NexusForever.Shared;
 using NexusForever.Shared.Configuration;
 using NexusForever.WorldServer.Command;
 using NexusForever.WorldServer.Network;
+using NexusForever.WorldServer.PartyBots;
 
 namespace NexusForever.WorldServer.Service
 {
@@ -59,6 +60,7 @@ namespace NexusForever.WorldServer.Service
         private readonly ICreatureInfoManager creatureInfoManager;
         private readonly IChatFormatManager chatFormatManager;
         private readonly IWorldManager worldManager;
+        private readonly PartyBotManager partyBotManager;
 
         // TODO: this really should be split into multiple HostedServices
         public HostedService(
@@ -73,7 +75,8 @@ namespace NexusForever.WorldServer.Service
             IPublicEventTemplateManager publicEventManager,
             ICreatureInfoManager creatureInfoManager,
             IChatFormatManager chatFormatManager,
-            IWorldManager worldManager)
+            IWorldManager worldManager,
+            PartyBotManager partyBotManager)
         {
             this.log = log;
 
@@ -89,6 +92,7 @@ namespace NexusForever.WorldServer.Service
             this.creatureInfoManager = creatureInfoManager;
             this.chatFormatManager   = chatFormatManager;
             this.worldManager        = worldManager;
+            this.partyBotManager     = partyBotManager;
         }
 
         #endregion
@@ -167,6 +171,8 @@ namespace NexusForever.WorldServer.Service
                 scriptManager.Update(lastTick);
 
                 ShutdownManager.Instance.Update(lastTick);
+
+                partyBotManager.Update(lastTick);
 
                 UpdateGracefulStop(lastTick);
 
@@ -262,6 +268,8 @@ namespace NexusForever.WorldServer.Service
         public Task StopAsync(CancellationToken cancellationToken)
         {
             log.LogInformation("Stopping...");
+
+            partyBotManager.DismissAll();
 
             // stop network manager listening for incoming connections
             // it is still possible for incoming packets to be parsed though won't be handled once the world thread is stopped
