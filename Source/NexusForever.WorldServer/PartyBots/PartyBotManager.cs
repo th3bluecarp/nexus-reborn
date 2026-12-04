@@ -84,7 +84,11 @@ public sealed class PartyBotManager
             {
                 if (File.Exists(control))
                     File.Delete(control);
-                var start = new ProcessStartInfo("dotnet")
+                // Start the bot with the same dotnet that runs this server: the one on PATH may be an older
+                // system install without this runtime (the test PC has only 5.0 and 8.0 there).
+                string host = Environment.ProcessPath is string self
+                    && Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? self : "dotnet";
+                var start = new ProcessStartInfo(host)
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
