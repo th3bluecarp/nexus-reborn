@@ -546,6 +546,12 @@ internal sealed partial class BotRunner
         if (currentWorldId != standin.WorldId || standinDistance > 10f)
             throw new BotFailureException($"leader stand-in teleport completed in world {currentWorldId}, {standinDistance:0.0} m from requested position");
         log.Info($"leader stand-in position confirmed: world={currentWorldId}, distance={standinDistance:0.0} m");
+        if (standin.SummonCommand)
+        {
+            await SendCheatAsync("!party summon", cancellationToken);
+            log.Info("summon command sent");
+            await ObserveSummonAnswersAsync(cancellationToken);
+        }
         log.Info($"leader stand-in waiting for {standin.CompanionCount} companion(s)");
         DateTimeOffset readyDeadline = DateTimeOffset.UtcNow.AddSeconds(180);
         DateTimeOffset nextWaitLog = DateTimeOffset.MinValue;
@@ -607,10 +613,58 @@ internal sealed partial class BotRunner
                 }
             }
         }
-        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
-            PacketCodec.ClientPartyChat("dismiss", chatMessageId++), cancellationToken);
-        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
-        log.Info("dismissed");
+        if (standin.SummonCommand)
+        {
+            await SendCheatAsync("!party dismiss", cancellationToken);
+            log.Info("dismiss command sent");
+            await WaitForDismissAsync(cancellationToken);
+        }
+        else
+        {
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                PacketCodec.ClientPartyChat("dismiss", chatMessageId++), cancellationToken);
+            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
+            log.Info("dismissed");
+        }
+    }
+
+    private async Task ObserveSummonAnswersAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(deadline - DateTimeOffset.UtcNow, cancellationToken);
+            if (packet is null)
+                return;
+            if (packet.Opcode != GameMessageOpcode.ServerChat)
+                continue;
+
+            string answer = PacketCodec.ParseServerChatText(packet.Body);
+            if (answer.Contains("switched off", StringComparison.OrdinalIgnoreCase)
+                || answer.Contains("does not name an existing dll", StringComparison.OrdinalIgnoreCase))
+                throw new BotFailureException($"server answer: \"{answer}\"");
+        }
+    }
+
+    private async Task WaitForDismissAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(20);
+        bool answerReceived = false;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            bool shrunkToLeader = partyDismissed || partyMembers.Count <= 1;
+            if (answerReceived && shrunkToLeader)
+                break;
+
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(deadline - DateTimeOffset.UtcNow, cancellationToken);
+            if (packet is null)
+                break;
+            if (packet.Opcode == GameMessageOpcode.ServerChat)
+                answerReceived = true;
+        }
+
+        int groupSize = partyDismissed ? 1 : Math.Max(1, partyMembers.Count);
+        log.Info($"group after dismiss: size {groupSize}");
     }
 
     private (bool LeaderMember, int Nearby, string Detail) CountReadyCompanions()
