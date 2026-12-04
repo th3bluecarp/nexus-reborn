@@ -36,7 +36,9 @@ namespace NexusForever.WorldServer.Network.Internal.Handler.Group
                 AddedMember = message.AddedMember.ToNetworkGroupMember(),
             };
 
-            ServerGroupMemberStatUpdate groupMemberStatUpdate = message.AddedMember.ToNetworkGroupMemberStatUpdate(message.Group.Id);
+            IPlayer addedPlayer = playerManager.GetPlayer(message.AddedMember.Identity.ToGameIdentity());
+            ServerGroupMemberStatUpdate groupMemberStatUpdate = message.AddedMember.ToNetworkGroupMemberStatUpdate(message.Group.Id, addedPlayer);
+            ServerGroupPositionUpdate[] positionUpdates = [.. new[] { message.AddedMember }.ToNetworkGroupPositionUpdates(message.Group.Id)];
 
             foreach (GroupMember member in message.Group.Members)
             {
@@ -49,6 +51,8 @@ namespace NexusForever.WorldServer.Network.Internal.Handler.Group
 
                 player.Session.EnqueueMessageEncrypted(serverGroupMemberAdd);
                 player.Session.EnqueueMessageEncrypted(groupMemberStatUpdate);
+                foreach (ServerGroupPositionUpdate positionUpdate in positionUpdates)
+                    player.Session.EnqueueMessageEncrypted(positionUpdate);
             }
 
             return Task.CompletedTask;

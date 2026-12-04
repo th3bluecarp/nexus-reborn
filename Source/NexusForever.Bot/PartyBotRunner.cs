@@ -232,16 +232,36 @@ internal sealed partial class BotRunner
 
         for (int attempt = 1; attempt <= 2; attempt++)
         {
+            PartyPosition location = partyPositions[leader.Identity.CharacterId];
+            log.Info($"leader location: source=group-position, world={location.WorldId}, zone={location.WorldZoneId}, position=({location.Position.X:0.0},{location.Position.Y:0.0},{location.Position.Z:0.0})");
             await TeleportToLeaderAndWaitAsync(leader, deadline, cancellationToken);
-            float distance = LeaderDistance() ?? float.PositiveInfinity;
-            if (currentWorldId == partyPositions[leader.Identity.CharacterId].WorldId && distance <= 10f)
+            DateTimeOffset visibleDeadline = DateTimeOffset.UtcNow.AddSeconds(10) < deadline
+                ? DateTimeOffset.UtcNow.AddSeconds(10)
+                : deadline;
+            TrackedEntity? visibleLeader = entities.FindPlayer(leader.Identity.CharacterId);
+            while (visibleLeader?.Position is null && DateTimeOffset.UtcNow < visibleDeadline)
             {
-                log.Info($"arrival confirmed: world={currentWorldId}, own=({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}), leader=({partyPositions[leader.Identity.CharacterId].Position.X:0.0},{partyPositions[leader.Identity.CharacterId].Position.Y:0.0},{partyPositions[leader.Identity.CharacterId].Position.Z:0.0}), distance={distance:0.0} m");
+                await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+                visibleLeader = entities.FindPlayer(leader.Identity.CharacterId);
+            }
+
+            float distance = visibleLeader?.Position is Vector3 visiblePosition
+                ? Vector3.Distance(lastPosition, visiblePosition)
+                : float.PositiveInfinity;
+            if (visibleLeader?.Position is Vector3 leaderPosition && distance <= 10f)
+            {
+                log.Info($"arrival confirmed: source=entity, world={currentWorldId}, own=({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}), leader=({leaderPosition.X:0.0},{leaderPosition.Y:0.0},{leaderPosition.Z:0.0}), distance={distance:0.0} m");
+                uint freshLevel = visibleLeader.Level ?? leaderLevel;
+                log.Info($"level sync after arrival: own={currentLevel}, leader={freshLevel}, source={(visibleLeader.Level is null ? "group fallback (entity level absent)" : "entity")}");
+                if (freshLevel > currentLevel)
+                    await RaiseLevelAsync(freshLevel, cancellationToken);
+                else
+                    log.Info($"level sync after arrival complete: own={currentLevel}, leader={freshLevel}");
                 return;
             }
-            log.Info($"arrival check {attempt}/2 failed: world={currentWorldId}, distance={FormatLeaderDistance()}");
+            log.Info($"arrival check {attempt}/2 failed: source=entity, world={currentWorldId}, distance={(float.IsPositiveInfinity(distance) ? "not-present" : $"{distance:0.0}m")}");
         }
-        throw new BotFailureException($"join/arrival timeout: teleport completed but own position was not within 10 m of leader (distance {FormatLeaderDistance()})");
+        throw new BotFailureException("join/arrival timeout: teleport completed but the leader was not within 10 m in the companion entity list");
     }
 
     private async Task TeleportToLeaderAndWaitAsync(PartyGroupMember leader, DateTimeOffset deadline, CancellationToken cancellationToken)

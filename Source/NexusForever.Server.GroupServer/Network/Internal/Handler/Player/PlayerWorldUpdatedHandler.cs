@@ -24,7 +24,7 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
 
         public async Task Handle(PlayerWorldUpdatedMessage message)
         {
-            Character.Character character = await _characterManager.GetCharacterAsync(message.Identity.ToGroupIdentity());
+            Character.Character character = await _characterManager.GetCharacterRemoteAsync(message.Identity.ToGroupIdentity());
             if (character == null)
                 return;
 

@@ -28,7 +28,7 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
             if (!IsStatValid(message.Stat))
                 return;
 
-            var character = await _characterManager.GetCharacterAsync(message.Identity.ToGroupIdentity());
+            var character = await _characterManager.GetCharacterRemoteAsync(message.Identity.ToGroupIdentity());
             if (character == null)
                 return;
 

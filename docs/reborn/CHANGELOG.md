@@ -2,6 +2,14 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-12-03, party bots round 3
+
+Server and bot correction after the round-2 build's three-process run; not yet rerun against the game server.
+
+- **The group service records a player before the first group action.** Its login/stat/property/position/world handlers used a local-only lookup and silently returned while the character was not yet in the group database. They now import the character when absent, then apply the update, so a level raise or move before joining is retained. Join-time `ServerGroupMemberStatUpdate` also prefers the authoritative online player hosted by that world server, with group data as the remote/offline fallback.
+- **A group join includes a position snapshot.** The world server sent `ServerGroupPositionUpdate` only for later dirty movement. It now sends current positions to the newcomer and the added member's position to existing players. Existing dirty-stat and dirty-position broadcasts remain the change paths.
+- **Arrival is proved from the local entity stream.** A companion logs the group-position source and values used for its owner-level coordinate teleport, then requires the named leader in its own entity list within 10 m. It takes the post-arrival level from that entity (ahead of stale group member/stat data) and raises again when necessary.
+
 ## 2026-12-03, party bots round 2
 
 Bot-only correction after the first three-process live run; not yet rerun against the game server. Full solution build passes with 0 errors. Evidence and handoff: `specs/party2-notes.md`, `specs/party2-report.md`.

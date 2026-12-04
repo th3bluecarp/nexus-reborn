@@ -39,9 +39,16 @@ namespace NexusForever.WorldServer.Network.Internal.Handler.Group
                 if (message.AddedMember.Identity == member.Identity)
                     continue;
 
-                ServerGroupMemberStatUpdate groupMemberStatUpdate = member.ToNetworkGroupMemberStatUpdate(message.Group.Id);
+                IPlayer memberPlayer = playerManager.GetPlayer(member.Identity.ToGameIdentity());
+                ServerGroupMemberStatUpdate groupMemberStatUpdate = member.ToNetworkGroupMemberStatUpdate(message.Group.Id, memberPlayer);
                 player.Session.EnqueueMessageEncrypted(groupMemberStatUpdate);
             }
+
+            // Dirty position broadcasts only happen after movement. Send the complete current snapshot on join so
+            // members in another zone can locate stationary group members immediately.
+            foreach (ServerGroupPositionUpdate positionUpdate in
+                message.Group.Members.ToNetworkGroupPositionUpdates(message.Group.Id))
+                player.Session.EnqueueMessageEncrypted(positionUpdate);
 
             return Task.CompletedTask;
         }
