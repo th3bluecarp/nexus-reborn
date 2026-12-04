@@ -118,8 +118,11 @@ internal static class CliOptions
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
           NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
-          NexusForever.Bot companion --leader <name> --role tank|healer|dps [--account-suffix <n>] [--faction exile|dominion] [--control-file <path>] <connection options from run>
+          NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--faction exile|dominion] [--control-file <path>] <connection options from run>
           NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--faction exile|dominion] <connection options from run>
+
+        Party character names must contain two words (for example, "Party Lead"); character creation refuses a one-word name.
+        Leader stand-in mode defaults to --max-minutes 12; companion mode keeps its long-running 720-minute default.
 
         Path missions of a zone run (--paths 1). The run has one budget, --max-minutes: the quests come first and the
         missions get what is left, each mission 6 minutes at most (settler hub missions 15).
@@ -165,7 +168,7 @@ internal static class CliOptions
         if (!int.TryParse(values.GetValueOrDefault("account-suffix", "1"), out int suffix) || suffix < 0)
             throw new ArgumentException("--account-suffix must be zero or a positive integer.");
         string? controlFile = values.GetValueOrDefault("control-file");
-        RunOptions run = ParsePartyRun(values, "leader", "role", "account-suffix", "control-file");
+        RunOptions run = ParsePartyRun(values, 720, "leader", "role", "account-suffix", "control-file");
         run = run with { Email = ApplyAccountSuffix(run.Email, suffix) };
         return new CompanionOptions(run, leader, role, suffix, string.IsNullOrWhiteSpace(controlFile) ? null : controlFile);
     }
@@ -186,11 +189,11 @@ internal static class CliOptions
             throw new ArgumentException("--creature must be positive.");
         if (!uint.TryParse(values.GetValueOrDefault("level", "1"), out uint level) || level is < 1 or > 50)
             throw new ArgumentException("--level must be from 1 through 50.");
-        RunOptions run = ParsePartyRun(values, "world-id", "x", "y", "z", "level", "companions", "kills", "creature");
+        RunOptions run = ParsePartyRun(values, 12, "world-id", "x", "y", "z", "level", "companions", "kills", "creature");
         return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId);
     }
 
-    private static RunOptions ParsePartyRun(Dictionary<string, string> values, params string[] modeKeys)
+    private static RunOptions ParsePartyRun(Dictionary<string, string> values, int defaultMaxMinutes, params string[] modeKeys)
     {
         var runValues = new Dictionary<string, string>(values, StringComparer.OrdinalIgnoreCase);
         foreach (string key in modeKeys)
@@ -206,7 +209,7 @@ internal static class CliOptions
         runValues["quest"] = "none";
         runValues["start"] = "arkship";
         if (!runValues.ContainsKey("max-minutes"))
-            runValues["max-minutes"] = "720";
+            runValues["max-minutes"] = defaultMaxMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         RunOptions run = ParseRun(runValues);
         return run with { Faction = faction };

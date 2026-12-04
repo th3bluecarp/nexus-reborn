@@ -35,6 +35,8 @@ internal sealed partial class BotRunner
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
     private uint? partyEngagedTarget;
     private bool partyFollowingLogged;
+    private DateTimeOffset partyLeaderLastSeen = DateTimeOffset.UtcNow;
+    private string partyState = "starting";
 
     private async Task<int> RunPartyModeAsync(IPartyModeOptions mode)
     {
@@ -110,12 +112,18 @@ internal sealed partial class BotRunner
 
     private async Task RunCompanionAsync(CompanionOptions companion, CancellationToken cancellationToken)
     {
-        await JoinLeaderAsync(companion, cancellationToken);
-        await SynchroniseWithLeaderAsync(companion, cancellationToken);
+        DateTimeOffset setupDeadline = DateTimeOffset.UtcNow.AddSeconds(240);
+        partyState = "joining";
+        await JoinLeaderAsync(companion, setupDeadline, cancellationToken);
+        partyState = "arriving";
+        await SynchroniseWithLeaderAsync(companion, setupDeadline, cancellationToken);
         await ConfigurePartyActionSetAsync(companion.Role, cancellationToken);
-        log.Info($"joined: leader {companion.Leader}, group {partyGroupId}, role {companion.Role.ToString().ToLowerInvariant()}");
+        partyState = "following";
+        partyLeaderLastSeen = DateTimeOffset.UtcNow;
+        log.Info($"READY: joined and arrived; leader {companion.Leader}, group {partyGroupId}, size {partyMembers.Count}, role {companion.Role.ToString().ToLowerInvariant()}");
 
         DateTimeOffset nextFollow = DateTimeOffset.MinValue;
+        DateTimeOffset nextHeartbeat = DateTimeOffset.MinValue;
         while (!partyDismissed && !partyLeaderDisconnected)
         {
             if (ControlDismissed(companion.ControlFile))
@@ -125,17 +133,26 @@ internal sealed partial class BotRunner
             }
             if (botDied)
             {
+                partyState = "dead";
                 log.Info("died");
                 await RecoverPartyDeathAsync(cancellationToken);
                 log.Info("returned");
-                await SynchroniseWithLeaderAsync(companion, cancellationToken);
+                await SynchroniseWithLeaderAsync(companion, DateTimeOffset.UtcNow.AddSeconds(60), cancellationToken);
+                partyState = "following";
             }
+
+            if (DateTimeOffset.UtcNow - partyLeaderLastSeen >= TimeSpan.FromSeconds(30))
+                throw new BotFailureException("leader disappeared: no group position/stat update for 30 seconds");
 
             uint? target = SelectPartyTarget(companion.Role);
             if (target is uint targetGuid)
+            {
+                partyState = "engaged";
                 await PartyCombatTickAsync(companion.Role, targetGuid, cancellationToken);
+            }
             else
             {
+                partyState = partyHolding ? "idle-stay" : "following";
                 if (!partyHolding && DateTimeOffset.UtcNow >= nextFollow)
                 {
                     await FollowLeaderAsync(cancellationToken);
@@ -146,6 +163,11 @@ internal sealed partial class BotRunner
                     partyEngagedTarget = null;
                     log.Info("resting");
                 }
+                if (DateTimeOffset.UtcNow >= nextHeartbeat)
+                {
+                    log.Info($"heartbeat: state={partyState}, distance={FormatLeaderDistance()}, group-size={partyMembers.Count}, health={currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"}");
+                    nextHeartbeat = DateTimeOffset.UtcNow.AddSeconds(15);
+                }
                 await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(500), cancellationToken);
             }
         }
@@ -153,13 +175,12 @@ internal sealed partial class BotRunner
         log.Info(partyLeaderDisconnected ? "dismissed: leader logged out" : "dismissed");
     }
 
-    private async Task JoinLeaderAsync(CompanionOptions companion, CancellationToken cancellationToken)
+    private async Task JoinLeaderAsync(CompanionOptions companion, DateTimeOffset deadline, CancellationToken cancellationToken)
     {
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMinutes(5);
         while (!HasLeader(companion.Leader))
         {
             if (DateTimeOffset.UtcNow >= deadline)
-                throw new BotFailureException($"leader {companion.Leader} did not join/approve the group within 5 minutes");
+                throw new BotFailureException($"join/arrival timeout after 240 seconds: leader {companion.Leader} never joined this group");
             if (partyGroupId != 0 && partyMembers.Values.All(member => member.Identity.CharacterId == characterId)
                 && DateTimeOffset.UtcNow - lastJoinRequest >= TimeSpan.FromSeconds(10))
             {
@@ -182,22 +203,75 @@ internal sealed partial class BotRunner
         }
         partyLeaderIdentity = partyMembers.Values
             .First(member => string.Equals(member.Name, companion.Leader, StringComparison.OrdinalIgnoreCase)).Identity;
+        log.Info($"group formed: group {partyGroupId}, leader member {companion.Leader}, size {partyMembers.Count}");
     }
 
     private bool HasLeader(string name)
         => partyMembers.Values.Any(member => string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    private async Task SynchroniseWithLeaderAsync(CompanionOptions companion, CancellationToken cancellationToken)
+    private async Task SynchroniseWithLeaderAsync(CompanionOptions companion, DateTimeOffset deadline, CancellationToken cancellationToken)
     {
         PartyGroupMember leader = partyMembers.Values.First(member =>
             string.Equals(member.Name, companion.Leader, StringComparison.OrdinalIgnoreCase));
-        if (leader.Level > currentLevel)
-            await RaiseLevelAsync(leader.Level, cancellationToken);
+        DateTimeOffset statDeadline = DateTimeOffset.UtcNow.AddSeconds(5) < deadline
+            ? DateTimeOffset.UtcNow.AddSeconds(5)
+            : deadline;
+        while (!partyStats.ContainsKey(leader.Identity.CharacterId) && DateTimeOffset.UtcNow < statDeadline)
+            await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        uint leaderLevel = Math.Max(leader.Level, partyStats.GetValueOrDefault(leader.Identity.CharacterId)?.Level ?? 0u);
+        log.Info($"level sync: own={currentLevel}, leader={leaderLevel} (member={leader.Level}, stat={partyStats.GetValueOrDefault(leader.Identity.CharacterId)?.Level.ToString() ?? "not-received"})");
+        if (leaderLevel > currentLevel)
+            await RaiseLevelAsync(leaderLevel, cancellationToken);
+        else
+            log.Info($"level sync complete: own={currentLevel}, leader={leaderLevel}");
 
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(15);
         while (!partyPositions.ContainsKey(leader.Identity.CharacterId) && DateTimeOffset.UtcNow < deadline)
             await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
-        await FollowLeaderAsync(cancellationToken, forceCatchUp: true);
+        if (!partyPositions.ContainsKey(leader.Identity.CharacterId))
+            throw new BotFailureException("join/arrival timeout: no leader group-position packet arrived");
+
+        for (int attempt = 1; attempt <= 2; attempt++)
+        {
+            await TeleportToLeaderAndWaitAsync(leader, deadline, cancellationToken);
+            float distance = LeaderDistance() ?? float.PositiveInfinity;
+            if (currentWorldId == partyPositions[leader.Identity.CharacterId].WorldId && distance <= 10f)
+            {
+                log.Info($"arrival confirmed: world={currentWorldId}, own=({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}), leader=({partyPositions[leader.Identity.CharacterId].Position.X:0.0},{partyPositions[leader.Identity.CharacterId].Position.Y:0.0},{partyPositions[leader.Identity.CharacterId].Position.Z:0.0}), distance={distance:0.0} m");
+                return;
+            }
+            log.Info($"arrival check {attempt}/2 failed: world={currentWorldId}, distance={FormatLeaderDistance()}");
+        }
+        throw new BotFailureException($"join/arrival timeout: teleport completed but own position was not within 10 m of leader (distance {FormatLeaderDistance()})");
+    }
+
+    private async Task TeleportToLeaderAndWaitAsync(PartyGroupMember leader, DateTimeOffset deadline, CancellationToken cancellationToken)
+    {
+        PartyPosition update = partyPositions[leader.Identity.CharacterId];
+        Vector3 destination = update.Position + new Vector3(0.5f, 0f, -5f);
+        string command = string.Create(CultureInfo.InvariantCulture,
+            $"!tele coordinates {destination.X:R} {destination.Y:R} {destination.Z:R} {update.WorldId}");
+        log.Info($"arrival teleport requested: level={currentLevel}, world={update.WorldId}, destination=({destination.X:0.0},{destination.Y:0.0},{destination.Z:0.0})");
+        await SendTeleportAsync(command, includeWorld: true, cancellationToken);
+        await WaitForPartyWorldEntryAsync(deadline, "arrival", cancellationToken);
+    }
+
+    private async Task WaitForPartyWorldEntryAsync(DateTimeOffset deadline, string stage, CancellationToken cancellationToken)
+    {
+        bool changeSeen = false;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(
+                TimeSpan.FromSeconds(Math.Min(1d, Math.Max(0.05d, (deadline - DateTimeOffset.UtcNow).TotalSeconds))),
+                cancellationToken);
+            if (packet?.Opcode == GameMessageOpcode.ServerChangeWorld)
+                changeSeen = true;
+            if (changeSeen && packet?.Opcode == GameMessageOpcode.ServerPlayerEnteredWorld && !worldLoadPending)
+            {
+                log.Info($"{stage} world entry complete: world={currentWorldId}, own=({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0})");
+                return;
+            }
+        }
+        throw new BotFailureException($"{stage} timeout: world entry did not complete after teleport");
     }
 
     private async Task FollowLeaderAsync(CancellationToken cancellationToken, bool forceCatchUp = false)
@@ -225,11 +299,12 @@ internal sealed partial class BotRunner
         bool differentWorld = currentWorldId != leaderWorld;
         if (differentWorld || forceCatchUp || distance > PartyCatchUpDistance)
         {
-            string command = string.Create(CultureInfo.InvariantCulture,
-                $"!tele coordinates {destination.X:R} {destination.Y:R} {destination.Z:R} {leaderWorld}");
-            await SendTeleportAsync(command, differentWorld, cancellationToken);
-            lastPosition = destination;
-            log.Info($"following: catch-up teleport to leader ({distance:0} m{(differentWorld ? ", another world" : "")})");
+            PartyGroupMember member = partyMembers[leader.CharacterId];
+            await TeleportToLeaderAndWaitAsync(member, DateTimeOffset.UtcNow.AddSeconds(30), cancellationToken);
+            float arrivedDistance = LeaderDistance() ?? float.PositiveInfinity;
+            if (arrivedDistance > 10f)
+                throw new BotFailureException($"catch-up teleport completed {arrivedDistance:0.0} m from leader, expected at most 10 m");
+            log.Info($"following: catch-up teleport complete ({distance:0} m before, {arrivedDistance:0.0} m after{(differentWorld ? ", another world" : "")})");
             partyFollowingLogged = true;
             return;
         }
@@ -245,6 +320,19 @@ internal sealed partial class BotRunner
             partyFollowingLogged = true;
         }
     }
+
+    private float? LeaderDistance()
+    {
+        if (partyLeaderIdentity is not PartyIdentity leader)
+            return null;
+        Vector3? position = entities.FindPlayer(leader.CharacterId)?.Position;
+        if (position is null && partyPositions.TryGetValue(leader.CharacterId, out PartyPosition? update))
+            position = update.Position;
+        return position is Vector3 value ? Vector3.Distance(lastPosition, value) : null;
+    }
+
+    private string FormatLeaderDistance()
+        => LeaderDistance() is float distance ? $"{distance:0.0}m" : "unknown";
 
     private uint? SelectPartyTarget(CompanionRole role)
     {
@@ -431,24 +519,60 @@ internal sealed partial class BotRunner
             await RaiseLevelAsync(standin.Level, cancellationToken);
         string command = string.Create(CultureInfo.InvariantCulture,
             $"!tele coordinates {standin.Position.X:R} {standin.Position.Y:R} {standin.Position.Z:R} {standin.WorldId}");
-        await SendTeleportAsync(command, currentWorldId != standin.WorldId, cancellationToken);
-        lastPosition = standin.Position;
+        log.Info($"leader stand-in teleport requested: world={standin.WorldId}, destination=({standin.Position.X:0.0},{standin.Position.Y:0.0},{standin.Position.Z:0.0})");
+        await SendTeleportAsync(command, includeWorld: true, cancellationToken);
+        await WaitForPartyWorldEntryAsync(DateTimeOffset.UtcNow.AddSeconds(30), "leader stand-in teleport", cancellationToken);
+        float standinDistance = Vector3.Distance(lastPosition, standin.Position);
+        if (currentWorldId != standin.WorldId || standinDistance > 10f)
+            throw new BotFailureException($"leader stand-in teleport completed in world {currentWorldId}, {standinDistance:0.0} m from requested position");
+        log.Info($"leader stand-in position confirmed: world={currentWorldId}, distance={standinDistance:0.0} m");
         log.Info($"leader stand-in waiting for {standin.CompanionCount} companion(s)");
-        while (partyMembers.Count < standin.CompanionCount + 1)
-            await ReadAndHandleWorldPacketAsync(cancellationToken);
+        DateTimeOffset readyDeadline = DateTimeOffset.UtcNow.AddSeconds(180);
+        DateTimeOffset nextWaitLog = DateTimeOffset.MinValue;
+        while (true)
+        {
+            (bool leaderMember, int nearby, string detail) = CountReadyCompanions();
+            if (leaderMember && nearby >= standin.CompanionCount)
+            {
+                log.Info($"leader stand-in READY: group {partyGroupId}, nearby companions {nearby}/{standin.CompanionCount}, members {partyMembers.Count}; {detail}");
+                break;
+            }
+            if (DateTimeOffset.UtcNow >= readyDeadline)
+                throw new BotFailureException($"leader stand-in wait expired after 180 seconds: group has leader={leaderMember}, nearby companions={nearby}/{standin.CompanionCount}, members={partyMembers.Count}; {detail}");
+            if (DateTimeOffset.UtcNow >= nextWaitLog)
+            {
+                log.Info($"leader stand-in waiting: group has leader={leaderMember}, nearby companions={nearby}/{standin.CompanionCount}, members={partyMembers.Count}; {detail}");
+                nextWaitLog = DateTimeOffset.UtcNow.AddSeconds(15);
+            }
+            await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        }
 
         for (int kill = 1; kill <= standin.KillCount; kill++)
         {
             TrackedEntity? target = null;
-            while (target is null)
+            DateTimeOffset targetDeadline = DateTimeOffset.UtcNow.AddSeconds(60);
+            while (target is null && DateTimeOffset.UtcNow < targetDeadline)
             {
                 target = entities.FindNearestVisibleNonPlayer(new HashSet<uint> { standin.CreatureId }, lastPosition, 100f);
                 if (target is null)
                     await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
             }
+            if (target is null)
+                throw new BotFailureException($"leader stand-in target wait expired after 60 seconds: creature {standin.CreatureId} not visible within 100 m");
             log.Info($"leader stand-in engaged {target.Guid} ({kill}/{standin.KillCount})");
+            DateTimeOffset fightDeadline = DateTimeOffset.UtcNow.AddSeconds(180);
             while (entities.Get(target.Guid) is { Health: not 0u })
+            {
+                if (DateTimeOffset.UtcNow >= fightDeadline)
+                    throw new BotFailureException($"leader stand-in fight {kill}/{standin.KillCount} exceeded 180 seconds on target {target.Guid}");
+                if (botDied)
+                {
+                    log.Info($"leader stand-in died during fight {kill}/{standin.KillCount}; resurrecting");
+                    await RecoverPartyDeathAsync(cancellationToken);
+                    log.Info($"leader stand-in resurrected during fight {kill}/{standin.KillCount}; carrying on");
+                }
                 await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
+            }
 
             if (kill < standin.KillCount)
             {
@@ -467,6 +591,30 @@ internal sealed partial class BotRunner
             PacketCodec.ClientPartyChat("dismiss", chatMessageId++), cancellationToken);
         await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
         log.Info("dismissed");
+    }
+
+    private (bool LeaderMember, int Nearby, string Detail) CountReadyCompanions()
+    {
+        bool leaderMember = partyGroupId != 0 && partyMembers.ContainsKey(characterId);
+        var details = new List<string>();
+        int nearby = 0;
+        foreach (PartyGroupMember member in partyMembers.Values.Where(member => member.Identity.CharacterId != characterId))
+        {
+            Vector3? position = entities.FindPlayer(member.Identity.CharacterId)?.Position;
+            ushort? worldId = position is not null ? currentWorldId : null;
+            if (position is null && partyPositions.TryGetValue(member.Identity.CharacterId, out PartyPosition? update))
+            {
+                position = update.Position;
+                worldId = update.WorldId;
+            }
+            float? distance = position is Vector3 value && worldId == currentWorldId
+                ? Vector3.Distance(lastPosition, value)
+                : null;
+            if (distance <= 30f)
+                nearby++;
+            details.Add($"{member.Name}={(distance is float metres ? $"{metres:0.0}m" : "not-present")}");
+        }
+        return (leaderMember, nearby, details.Count == 0 ? "no companions in group" : string.Join(", ", details));
     }
 
     private bool ControlDismissed(string? path)
@@ -534,15 +682,32 @@ internal sealed partial class BotRunner
                 case GameMessageOpcode.ServerGroupInviteReceived when partyMode is LeaderStandinOptions:
                 {
                     PartyInvite invite = PacketCodec.ParseGroupInvite(packet.Body);
+                    string? botName = null;
+                    foreach (string name in invite.MemberNames)
+                    {
+                        if (await IsPartyBotAccountAsync(name, cancellationToken))
+                        {
+                            botName = name;
+                            break;
+                        }
+                    }
+                    bool accept = botName is not null;
                     await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupInviteResponse,
-                        PacketCodec.ClientGroupInviteResponse(invite.GroupId, true), cancellationToken);
+                        PacketCodec.ClientGroupInviteResponse(invite.GroupId, accept), cancellationToken);
+                    log.Info(accept
+                        ? $"accepted party-bot group invite from {botName} for group {invite.GroupId}"
+                        : $"declined non-party-bot group invite for group {invite.GroupId}");
                     break;
                 }
                 case GameMessageOpcode.ServerGroupRequestJoinResponse when partyMode is LeaderStandinOptions:
                 {
                     (ulong groupId, PartyGroupMember requester) = PacketCodec.ParseGroupJoinRequest(packet.Body);
+                    bool accept = await IsPartyBotAccountAsync(requester.Name, cancellationToken);
                     await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupRequestJoinResponse,
-                        PacketCodec.ClientGroupRequestJoinResponse(groupId, requester.Name, true), cancellationToken);
+                        PacketCodec.ClientGroupRequestJoinResponse(groupId, requester.Name, accept), cancellationToken);
+                    log.Info(accept
+                        ? $"accepted party-bot join request from {requester.Name} for group {groupId}"
+                        : $"declined non-party-bot join request from {requester.Name} for group {groupId}");
                     break;
                 }
                 case GameMessageOpcode.ServerGroupRequestJoinResponse when partyMode is CompanionOptions groupCompanion:
@@ -552,9 +717,12 @@ internal sealed partial class BotRunner
                     if (HasLeader(groupCompanion.Leader))
                     {
                         (ulong groupId, PartyGroupMember requester) = PacketCodec.ParseGroupJoinRequest(packet.Body);
+                        bool accept = await IsPartyBotAccountAsync(requester.Name, cancellationToken);
                         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupRequestJoinResponse,
-                            PacketCodec.ClientGroupRequestJoinResponse(groupId, requester.Name, true), cancellationToken);
-                        log.Info($"accepted companion join request from {requester.Name}");
+                            PacketCodec.ClientGroupRequestJoinResponse(groupId, requester.Name, accept), cancellationToken);
+                        log.Info(accept
+                            ? $"accepted companion join request from {requester.Name} for group {groupId}"
+                            : $"declined non-party-bot join request from {requester.Name} for group {groupId}");
                     }
                     break;
                 }
@@ -565,22 +733,30 @@ internal sealed partial class BotRunner
                     partyLeaderIdentity = joined.Leader;
                     foreach (PartyGroupMember member in joined.Members)
                         partyMembers[member.Identity.CharacterId] = member;
+                    log.Info($"group joined: group {joined.GroupId}, protocol leader {joined.Leader.CharacterId}, size {joined.Members.Count}, members [{string.Join(", ", joined.Members.Select(member => member.Name))}]");
                     break;
                 }
                 case GameMessageOpcode.ServerGroupMemberAdd:
                 {
                     PartyGroupMember member = PacketCodec.ParseGroupMemberAdd(packet.Body);
                     partyMembers[member.Identity.CharacterId] = member;
+                    log.Info($"group member added: {member.Name} ({member.Identity.CharacterId}), size {partyMembers.Count}");
                     break;
                 }
                 case GameMessageOpcode.ServerGroupPositionUpdate:
                     foreach (PartyPosition position in PacketCodec.ParseGroupPositions(packet.Body))
+                    {
                         partyPositions[position.Identity.CharacterId] = position;
+                        if (partyLeaderIdentity?.CharacterId == position.Identity.CharacterId)
+                            partyLeaderLastSeen = DateTimeOffset.UtcNow;
+                    }
                     break;
                 case GameMessageOpcode.ServerGroupMemberStatUpdate:
                 {
                     PartyMemberStat stat = PacketCodec.ParseGroupMemberStat(packet.Body);
                     partyStats[stat.Identity.CharacterId] = stat;
+                    if (partyLeaderIdentity?.CharacterId == stat.Identity.CharacterId)
+                        partyLeaderLastSeen = DateTimeOffset.UtcNow;
                     break;
                 }
                 case GameMessageOpcode.ServerGroupMemberFlagsChanged:
@@ -644,6 +820,23 @@ internal sealed partial class BotRunner
         catch (Exception exception)
         {
             log.Info($"party packet {packet.Opcode} could not be read: {exception.Message}");
+        }
+    }
+
+    private async Task<bool> IsPartyBotAccountAsync(string characterName, CancellationToken cancellationToken)
+    {
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        check.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            bool partyBot = await BotDatabase.IsPartyBotCharacterAsync(options.Database, characterName, check.Token);
+            log.Info($"join identity check: character {characterName}, party-bot-account={partyBot}");
+            return partyBot;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            log.Info($"join identity check expired after 5 seconds: character {characterName}");
+            return false;
         }
     }
 

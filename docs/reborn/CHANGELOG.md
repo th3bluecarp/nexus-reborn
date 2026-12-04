@@ -2,6 +2,14 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-12-03, party bots round 2
+
+Bot-only correction after the first three-process live run; not yet rerun against the game server. Full solution build passes with 0 errors. Evidence and handoff: `specs/party2-notes.md`, `specs/party2-report.md`.
+
+- **Party setup no longer waits for a loading-screen packet the server does not send.** The run proved both companions received `ServerChangeWorld`, movement control, the leader entity at the destination and `ServerPlayerEnteredWorld`, while the helper waited forever for absent `ServerLoadingScreen`. Companion catch-up and the stand-in's initial move now wait for the actual bounded world-entry sequence and confirm position within 10 m before readiness.
+- **Group presence is not arrival.** The stand-in requires itself plus the requested companions in one group and each companion within 30 m, logs progress every 15 s and fails after 180 s. The first party-bot invite and later protocol-leader join request are account-validated and logged.
+- **Every party phase is bounded and visible.** Join-and-arrival has 240 s; target lookup, fights, leader disappearance and the whole run have explicit bounds; companion idle/follow emits a 15 s state/distance/group/health heartbeat; stand-in death invokes the existing bounded resurrection or fails clearly. Stand-in mode now defaults to `--max-minutes 12` (companions retain their 720-minute long-running default), and usage states that retained character names need two words.
+
 ## 2026-12-03, party bots first slice
 
 Not deployed or run against a game server. The full solution compiles in the required SDK container; live group packets, movement, spell ids/effects and child-process lifecycle remain unproven. Study and handoff: `specs/party-study.md`, `specs/party-report.md`.

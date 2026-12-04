@@ -102,6 +102,47 @@ internal static class BotDatabase
         return accountId;
     }
 
+    /// <summary>
+    /// Verifies that a named character belongs to one of the dedicated party-bot accounts. Group packets deliberately do
+    /// not expose account details, so the stand-in uses the same local databases that party account preparation uses.
+    /// </summary>
+    public static async Task<bool> IsPartyBotCharacterAsync(
+        string connectionString,
+        string characterName,
+        CancellationToken cancellationToken)
+    {
+        uint? accountId;
+        await using (var connection = new MySqlConnection(ForDatabase(connectionString, CharacterDatabase)))
+        {
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new MySqlCommand(
+                "SELECT accountId FROM `character` WHERE name = @name AND deleteTime IS NULL ORDER BY id DESC LIMIT 1",
+                connection);
+            command.Parameters.AddWithValue("@name", characterName);
+            object? value = await command.ExecuteScalarAsync(cancellationToken);
+            accountId = value is null ? null : Convert.ToUInt32(value);
+        }
+
+        if (accountId is null)
+            return false;
+
+        await using (var connection = new MySqlConnection(ForDatabase(connectionString, AuthDatabase)))
+        {
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new MySqlCommand(
+                "SELECT email FROM account WHERE id = @id LIMIT 1",
+                connection);
+            command.Parameters.AddWithValue("@id", accountId.Value);
+            string? email = Convert.ToString(await command.ExecuteScalarAsync(cancellationToken));
+            return email is not null
+                && System.Text.RegularExpressions.Regex.IsMatch(
+                    email,
+                    @"^partybot[0-9]+@",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                        | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
+    }
+
     public static async Task<IReadOnlyList<Spawn>> LoadSpawnsAsync(
         string connectionString,
         IEnumerable<uint> creatureIds,
