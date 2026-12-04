@@ -99,6 +99,8 @@ public sealed class PartyBotManager
                     "--auth", config.Auth, "--world", config.World, "--db", config.Database, "--tables", config.Tables,
                     "--email", config.Email, "--report", Path.Combine(directory, stamp + ".json"),
                     "--log", Path.Combine(directory, stamp + ".log"), "--control-file", control);
+                if (config.DumpLeaderEntityCommands)
+                    Add(start, "--dump-entity-commands", leader.Name);
                 if (!string.IsNullOrWhiteSpace(config.Sts))
                     Add(start, "--sts", config.Sts, "--password", config.Password);
                 else
@@ -125,11 +127,14 @@ public sealed class PartyBotManager
 
     public string Dismiss(ulong leaderId)
     {
-        if (!processes.TryGetValue(leaderId, out List<BotProcess>? bots) || bots.All(bot => bot.Process.HasExited))
+        if (!processes.TryGetValue(leaderId, out List<BotProcess>? bots))
             return "There are no running party bots to dismiss.";
-        foreach (BotProcess bot in bots)
+        BotProcess[] active = bots.Where(bot => !bot.Process.HasExited).ToArray();
+        if (active.Length == 0)
+            return "There are no running party bots to dismiss.";
+        foreach (BotProcess bot in active)
             RequestDismiss(bot);
-        return $"Dismissing {bots.Count(bot => !bot.Process.HasExited)} party bot(s).";
+        return $"Dismissing {active.Length} party bot(s).";
     }
 
     public void Update(double elapsedSeconds)

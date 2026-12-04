@@ -7794,6 +7794,7 @@ internal sealed partial class BotRunner
                 case GameMessageOpcode.ServerEntityCreate:
                 {
                     TrackedEntity entity = entities.ParseCreate(packet.Body);
+                    ObservePartyEntityCreate(entity);
                     string position = entity.Position is Vector3 value
                         ? FormattableString.Invariant($"({value.X:R},{value.Y:R},{value.Z:R})")
                         : "none";
@@ -7842,8 +7843,13 @@ internal sealed partial class BotRunner
                 }
                 case GameMessageOpcode.ServerEntityCommand:
                 {
-                    (uint guid, Vector3? position) = entities.ParseCommands(packet.Body);
-                    if (position is Vector3 value && (guid == playerGuid || guid == controlGuid))
+                    DecodedEntityCommandPacket commands = entities.ParseCommands(packet.Body);
+                    TrackedEntity? commandedEntity = entities.Get(commands.Guid);
+                    if (options.DumpEntityCommands is string dumpName
+                        && string.Equals(commandedEntity?.Name, dumpName, StringComparison.OrdinalIgnoreCase))
+                        log.Info($"ENTITY COMMAND name={commandedEntity!.Name} guid={commands.Guid} time={commands.Time} reset={commands.TimeReset} serverControlled={commands.ServerControlled} commands=[{string.Join("; ", commands.Commands)}]");
+                    ObservePartyEntityCommands(commands, commandedEntity);
+                    if (commands.Position is Vector3 value && (commands.Guid == playerGuid || commands.Guid == controlGuid))
                         lastPosition = value;
                     break;
                 }

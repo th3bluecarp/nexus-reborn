@@ -48,7 +48,8 @@
             "Email": "partybot{0}@localhost",
             "Password": "",
             "Token": "",
-            "ReportDirectory": "party-bots"
+            "ReportDirectory": "party-bots",
+            "DumpLeaderEntityCommands": false
         },
         "Map": {
             "MapPath": "map",

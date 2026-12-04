@@ -23,11 +23,20 @@ internal sealed record TrackedEntity(
     uint? MaxHealth,
     ulong? CharacterId = null,
     string? Name = null,
-    ulong? GroupId = null);
+    ulong? GroupId = null,
+    Vector3? Rotation = null);
 
 internal sealed record TrackedPlayerModel(ulong CharacterId, string Name, ulong GroupId);
 
 internal sealed record EntityPropertiesUpdate(uint UnitId, uint? MaxHealth);
+internal sealed record DecodedEntityCommandPacket(
+    uint Guid,
+    uint Time,
+    bool TimeReset,
+    bool ServerControlled,
+    Vector3? Position,
+    Vector3? Rotation,
+    IReadOnlyList<string> Commands);
 
 internal sealed class EntityTracker
 {
@@ -368,6 +377,7 @@ internal sealed class EntityTracker
         _ = reader.ReadUInt();
         byte commandCount = reader.ReadByte(5);
         Vector3? position = null;
+        Vector3? rotation = null;
         for (int i = 0; i < commandCount; i++)
         {
             EntityCommand command = reader.ReadEnum<EntityCommand>(5);
@@ -376,6 +386,8 @@ internal sealed class EntityTracker
                 throw new InvalidDataException($"Unknown entity command {(int)command}.");
 
             model.Read(reader);
+            if (model is SetRotationCommand setRotation)
+                rotation = setRotation.Rotation;
             position = TrackPositionCommand(guid, model) ?? position;
         }
 
@@ -402,7 +414,8 @@ internal sealed class EntityTracker
             maxHealth,
             player?.CharacterId,
             player?.Name,
-            player?.GroupId);
+            player?.GroupId,
+            rotation);
         entities[guid] = entity;
         createSerials[guid] = ++lastCreateSerial;
         return entity;
@@ -430,18 +443,20 @@ internal sealed class EntityTracker
         return new EntityPropertiesUpdate(guid, maxHealth);
     }
 
-    public (uint Guid, Vector3? Position) ParseCommands(byte[] body)
+    public DecodedEntityCommandPacket ParseCommands(byte[] body)
     {
         using var stream = new MemoryStream(body, writable: false);
         using var reader = new GamePacketReader(stream);
 
         uint guid = reader.ReadUInt();
-        _ = reader.ReadUInt();
-        _ = reader.ReadBit();
-        _ = reader.ReadBit();
+        uint time = reader.ReadUInt();
+        bool timeReset = reader.ReadBit();
+        bool serverControlled = reader.ReadBit();
 
         byte commandCount = reader.ReadByte(5);
         Vector3? position = null;
+        Vector3? rotation = null;
+        var decoded = new List<string>(commandCount);
         for (int i = 0; i < commandCount; i++)
         {
             EntityCommand command = reader.ReadEnum<EntityCommand>(5);
@@ -450,13 +465,37 @@ internal sealed class EntityTracker
                 throw new InvalidDataException($"Unknown entity command {(int)command}.");
 
             model.Read(reader);
+            decoded.Add($"{command}({DescribeCommand(model)})");
+            if (model is SetRotationCommand setRotation)
+                rotation = setRotation.Rotation;
             position = TrackPositionCommand(guid, model) ?? position;
         }
 
         if (position is Vector3 value && entities.TryGetValue(guid, out TrackedEntity? entity))
-            entities[guid] = entity with { Position = value };
+            entities[guid] = entity with { Position = value, Rotation = rotation ?? entity.Rotation };
+        else if (rotation is Vector3 rotationValue && entities.TryGetValue(guid, out entity))
+            entities[guid] = entity with { Rotation = rotationValue };
 
-        return (guid, position);
+        return new DecodedEntityCommandPacket(guid, time, timeReset, serverControlled, position, rotation, decoded);
+    }
+
+    private static string DescribeCommand(IEntityCommandModel model)
+        => string.Join(", ", model.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
+            .Select(property => $"{property.Name}={DescribeValue(property.GetValue(model))}"));
+
+    private static string DescribeValue(object? value)
+    {
+        return value switch
+        {
+            null => "null",
+            float number => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            double number => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            Vector3 vector => FormattableString.Invariant($"({vector.X:R},{vector.Y:R},{vector.Z:R})"),
+            string text => text,
+            System.Collections.IEnumerable sequence => $"[{string.Join(",", sequence.Cast<object?>().Select(DescribeValue))}]",
+            _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? ""
+        };
     }
 
     /// <summary>

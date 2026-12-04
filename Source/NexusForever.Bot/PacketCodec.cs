@@ -4,6 +4,8 @@ using NexusForever.Game.Static;
 using NexusForever.Game.Static.Chat;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Entity.Movement.Command;
+using NexusForever.Game.Static.Entity.Movement.Command.Mode;
+using NexusForever.Game.Static.Entity.Movement.Command.State;
 using NexusForever.Game.Static.Loot;
 using NexusForever.Game.Static.PlayerPath;
 using NexusForever.Game.Static.Quest;
@@ -68,7 +70,7 @@ internal sealed record LootItemInfo(
     bool RequiresRoll,
     bool Delivered);
 internal sealed record PartyIdentity(ushort RealmId, ulong CharacterId);
-internal sealed record PartyGroupMember(PartyIdentity Identity, string Name, byte Level, ushort WorldZoneId, uint GroupIndex);
+internal sealed record PartyGroupMember(PartyIdentity Identity, string Name, byte Level, ushort WorldZoneId, uint GroupIndex, uint Flags);
 internal sealed record PartyGroupJoin(ulong GroupId, PartyIdentity Leader, IReadOnlyList<PartyGroupMember> Members);
 internal sealed record PartyPosition(PartyIdentity Identity, Vector3 Position, ushort WorldId, uint WorldZoneId, uint Flags);
 internal sealed record PartyMemberStat(PartyIdentity Identity, byte Level, float Health, float MaxHealth);
@@ -226,6 +228,12 @@ internal static class PacketCodec
         writer.Write((byte)0, 7); // no AMP changes
     });
 
+    public static byte[] ClientAbilityBookActivateSpell(uint spell4Id) => Write(writer =>
+    {
+        writer.Write(spell4Id, 18);
+        writer.Write(true);
+    });
+
     public static byte[] ClientEntityInteract(uint guid, InteractionType type) => Write(writer =>
     {
         writer.Write(guid);
@@ -331,6 +339,34 @@ internal static class PacketCodec
             Rotation = rotation,
             Blend = false
         }.Write(writer);
+    });
+
+    /// <summary>
+    /// Player-style on-foot movement. The order mirrors MovementManager's relay groups: position, velocity, move,
+    /// rotation, state and mode. Sending the zero values with StateFlags.None is the explicit end-of-run packet.
+    /// </summary>
+    public static byte[] ClientPlayerMovement(
+        Vector3 position,
+        Vector3 velocity,
+        Vector3 move,
+        Vector3 rotation,
+        StateFlags state) => Write(writer =>
+    {
+        writer.Write(unchecked((uint)Environment.TickCount64));
+        writer.Write(6u);
+
+        writer.Write(EntityCommand.SetPosition, 5);
+        new SetPositionCommand { Position = position, Blend = false }.Write(writer);
+        writer.Write(EntityCommand.SetVelocity, 5);
+        new SetVelocityCommand { Velocity = velocity, Blend = false }.Write(writer);
+        writer.Write(EntityCommand.SetMove, 5);
+        new SetMoveCommand { Move = move, Blend = false }.Write(writer);
+        writer.Write(EntityCommand.SetRotation, 5);
+        new SetRotationCommand { Rotation = rotation, Blend = false }.Write(writer);
+        writer.Write(EntityCommand.SetState, 5);
+        new SetStateCommand { State = state }.Write(writer);
+        writer.Write(EntityCommand.SetMode, 5);
+        new SetModeCommand { Mode = ModeType.Walk }.Write(writer);
     });
 
     public static byte[] ClientActivateUnitCast(uint uniqueId, uint guid) => Write(writer =>
@@ -1001,10 +1037,10 @@ internal static class PacketCodec
     private static PartyGroupMember ReadPartyGroupMember(GamePacketReader reader)
     {
         PartyIdentity identity = ReadPartyIdentity(reader);
-        _ = reader.ReadUInt(); // GroupMemberInfoFlags
+        uint flags = reader.ReadUInt(); // GroupMemberInfoFlags
         (string Name, byte Level, ushort WorldZoneId) character = ReadPartyGroupCharacter(reader);
         uint groupIndex = reader.ReadUInt();
-        return new PartyGroupMember(identity, character.Name, character.Level, character.WorldZoneId, groupIndex);
+        return new PartyGroupMember(identity, character.Name, character.Level, character.WorldZoneId, groupIndex, flags);
     }
 
     private static (string Name, byte Level, ushort WorldZoneId) ReadPartyGroupCharacter(GamePacketReader reader)

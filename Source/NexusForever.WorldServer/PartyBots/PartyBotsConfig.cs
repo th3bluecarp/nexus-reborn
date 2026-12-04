@@ -14,4 +14,5 @@ public sealed class PartyBotsConfig
     public string Password { get; set; } = "";
     public string Token { get; set; } = "";
     public string ReportDirectory { get; set; } = "party-bots";
+    public bool DumpLeaderEntityCommands { get; set; }
 }

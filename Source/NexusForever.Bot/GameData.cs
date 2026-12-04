@@ -166,6 +166,7 @@ internal sealed class BotGameData
     private readonly GameTable<Creature2Entry> creatures;
     private readonly GameTable<Spell4Entry> spells;
     private readonly GameTable<Spell4EffectsEntry> spellEffects;
+    private readonly GameTable<SpellLevelEntry> spellLevels;
     private readonly Lazy<ILookup<uint, Spell4Entry>> spellsByBase;
     private readonly Lazy<ILookup<uint, Spell4EffectsEntry>> effectsBySpell;
     private readonly GameTable<Creature2DifficultyEntry> creatureDifficulties;
@@ -244,6 +245,7 @@ internal sealed class BotGameData
                     group => group.Select(pair => pair.CreatureId).Distinct().Order().ToArray()));
         spells = Load<Spell4Entry>(tablePath, "Spell4.tbl");
         spellEffects = Load<Spell4EffectsEntry>(tablePath, "Spell4Effects.tbl");
+        spellLevels = Load<SpellLevelEntry>(tablePath, "SpellLevel.tbl");
         spellsByBase = new Lazy<ILookup<uint, Spell4Entry>>(() => spells.Entries
             .Where(entry => entry is not null)
             .ToLookup(entry => entry.Spell4BaseIdBaseSpell));
@@ -1964,6 +1966,23 @@ internal sealed class BotGameData
         => spellsByBase.Value[spell4BaseId]
             .OrderBy(spell => spell.TierIndex)
             .Select(spell => spell.Id)
+            .ToArray();
+
+    public IReadOnlyList<(uint Spell4Id, uint Spell4BaseId)> RoleAbilitiesAvailableAtLevel(
+        Class characterClass,
+        uint level,
+        bool healing)
+        => spellLevels.Entries
+            .Where(entry => entry.ClassId == (uint)characterClass && entry.CharacterLevel <= level)
+            .Select(entry => spells.GetEntry(entry.Spell4Id))
+            .Where(entry => entry is not null)
+            .Select(entry => entry!)
+            .Where(entry => healing
+                ? IsHealingSpellBase(entry.Spell4BaseIdBaseSpell)
+                : IsTauntSpellBase(entry.Spell4BaseIdBaseSpell))
+            .Select(entry => (entry.Id, entry.Spell4BaseIdBaseSpell))
+            .Distinct()
+            .OrderBy(pair => pair.Id)
             .ToArray();
 
     private IEnumerable<Spell4EffectsEntry> SpellEffects(uint spell4BaseId)
