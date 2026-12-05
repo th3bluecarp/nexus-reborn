@@ -717,6 +717,10 @@ internal sealed partial class BotRunner
         if (options.EventId.HasValue && definitions.Length == 0)
             throw new BotFailureException($"public event {options.EventId.Value} is not startable in zone {zoneId} at level {currentLevel}");
         log.Info($"public events: {definitions.Length} startable event(s) in zone {zoneId} at level {currentLevel}: [{string.Join(',', definitions.Select(value => value.Id))}]");
+        TimeSpan perEventBudget = options.EventId.HasValue
+            ? TimeSpan.FromMinutes(Math.Min(40, options.MaxMinutes))
+            : TimeSpan.FromMinutes(8);
+        log.Info($"public events: per-event work budget {perEventBudget.TotalMinutes:0} minute(s)");
 
         foreach (PublicEventDefinition definition in definitions)
         {
@@ -727,7 +731,7 @@ internal sealed partial class BotRunner
             {
                 (uint ObjectiveId, uint GroupSize, uint[] Creatures)? groupContentLeftOpen = null;
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                budget.CancelAfter(TimeSpan.FromMinutes(8));
+                budget.CancelAfter(perEventBudget);
                 if (observedPublicEvents.TryGetValue(definition.Id, out ObservedPublicEvent? prior)
                     && prior.EndReason is not null)
                     observedPublicEvents.Remove(definition.Id);
@@ -842,7 +846,7 @@ internal sealed partial class BotRunner
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 eventReport.Result = "FAIL";
-                eventReport.Detail = "8 minute event budget expired";
+                eventReport.Detail = $"{perEventBudget.TotalMinutes:0} minute event budget expired";
             }
             catch (Exception exception)
             {
