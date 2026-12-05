@@ -1,0 +1,1164 @@
+[
+  {
+    "Id": 428,
+    "LocalizedTextIdDisplayString": 54865,
+    "Type": 1,
+    "DataEntries": [
+      5865,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1280,
+    "LocalizedTextIdDisplayString": 127008,
+    "Type": 1,
+    "DataEntries": [
+      13763,
+      13764,
+      13765,
+      61576,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1289,
+    "LocalizedTextIdDisplayString": 127744,
+    "Type": 1,
+    "DataEntries": [
+      17805,
+      17806,
+      17807,
+      20931,
+      20932,
+      13763,
+      61601
+    ]
+  },
+  {
+    "Id": 1320,
+    "LocalizedTextIdDisplayString": 129208,
+    "Type": 1,
+    "DataEntries": [
+      13763,
+      13764,
+      13765,
+      14136,
+      61576,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1713,
+    "LocalizedTextIdDisplayString": 157801,
+    "Type": 1,
+    "DataEntries": [
+      17563,
+      17558,
+      17559,
+      17560,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1717,
+    "LocalizedTextIdDisplayString": 157860,
+    "Type": 1,
+    "DataEntries": [
+      17427,
+      17428,
+      17429,
+      17431,
+      17432,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1728,
+    "LocalizedTextIdDisplayString": 158560,
+    "Type": 1,
+    "DataEntries": [
+      17558,
+      17559,
+      17560,
+      17563,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1740,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      17427,
+      17428,
+      17429,
+      0,
+      17431,
+      17432,
+      17444
+    ]
+  },
+  {
+    "Id": 1741,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      17445,
+      17447,
+      17533,
+      17535,
+      17556,
+      17558,
+      17559
+    ]
+  },
+  {
+    "Id": 1742,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      17560,
+      17563,
+      17638,
+      17639,
+      17640,
+      17641,
+      17642
+    ]
+  },
+  {
+    "Id": 1945,
+    "LocalizedTextIdDisplayString": 169176,
+    "Type": 1,
+    "DataEntries": [
+      19534,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 1957,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      19568,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 2138,
+    "LocalizedTextIdDisplayString": 178791,
+    "Type": 1,
+    "DataEntries": [
+      17429,
+      17427,
+      17432,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 2226,
+    "LocalizedTextIdDisplayString": 186867,
+    "Type": 1,
+    "DataEntries": [
+      21009,
+      21571,
+      18412,
+      22038,
+      18444,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 2241,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      20931,
+      20932,
+      17806,
+      17805,
+      14136,
+      13763,
+      61601
+    ]
+  },
+  {
+    "Id": 2249,
+    "LocalizedTextIdDisplayString": 187624,
+    "Type": 1,
+    "DataEntries": [
+      21009,
+      20995,
+      20996,
+      20997,
+      35216,
+      21534,
+      20971
+    ]
+  },
+  {
+    "Id": 2330,
+    "LocalizedTextIdDisplayString": 191694,
+    "Type": 11,
+    "DataEntries": [
+      2221,
+      2329,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 2399,
+    "LocalizedTextIdDisplayString": 195280,
+    "Type": 11,
+    "DataEntries": [
+      2221,
+      2329,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 2419,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      2418,
+      2221,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3562,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30416,
+      30417,
+      30437,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3566,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30416,
+      30417,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3581,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30677,
+      30678,
+      30679,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3584,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30688,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3595,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30300,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 3700,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      31778,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4267,
+    "LocalizedTextIdDisplayString": 314763,
+    "Type": 1,
+    "DataEntries": [
+      22115,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4584,
+    "LocalizedTextIdDisplayString": 345455,
+    "Type": 1,
+    "DataEntries": [
+      21146,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4591,
+    "LocalizedTextIdDisplayString": 345863,
+    "Type": 1,
+    "DataEntries": [
+      21349,
+      22759,
+      20259,
+      17216,
+      34941,
+      34932,
+      17635
+    ]
+  },
+  {
+    "Id": 4641,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      2221,
+      4642,
+      175,
+      4643,
+      8944,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4774,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38596,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4781,
+    "LocalizedTextIdDisplayString": 355660,
+    "Type": 1,
+    "DataEntries": [
+      38620,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4809,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38591,
+      38596,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4823,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38790,
+      38792,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4840,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38770,
+      38771,
+      38773,
+      38791,
+      38793,
+      38797,
+      38800
+    ]
+  },
+  {
+    "Id": 4920,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38596,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 4921,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      38591,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 6542,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      6155,
+      2221,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 6574,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      31249,
+      30449,
+      30447,
+      30446,
+      39079,
+      30467,
+      30417
+    ]
+  },
+  {
+    "Id": 6616,
+    "LocalizedTextIdDisplayString": 435357,
+    "Type": 1,
+    "DataEntries": [
+      38864,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 6870,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      48843,
+      48844,
+      48863,
+      48865,
+      48866,
+      48867,
+      0
+    ]
+  },
+  {
+    "Id": 6895,
+    "LocalizedTextIdDisplayString": 443929,
+    "Type": 1,
+    "DataEntries": [
+      48320,
+      48302,
+      48303,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 6898,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      48945,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 6929,
+    "LocalizedTextIdDisplayString": 445373,
+    "Type": 1,
+    "DataEntries": [
+      32378,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7068,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      49300,
+      49309,
+      49310,
+      49311,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7077,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30678,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7078,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30679,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7079,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30677,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7121,
+    "LocalizedTextIdDisplayString": 452543,
+    "Type": 1,
+    "DataEntries": [
+      50086,
+      50088,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7208,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      35719,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7213,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      35954,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7378,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      26532,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7387,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      26545,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 7987,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      6452,
+      2852,
+      2927,
+      2772,
+      2221,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 8359,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      54464,
+      54465,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 8464,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      56276,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 8866,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      58662,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 8919,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      30688,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 8929,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      58973,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 9046,
+    "LocalizedTextIdDisplayString": 571050,
+    "Type": 11,
+    "DataEntries": [
+      2258,
+      9045,
+      11078,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 10248,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      61576,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 10250,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      61576,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 10618,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      56777,
+      63237,
+      63399,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 10654,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      20931,
+      20932,
+      17806,
+      14136,
+      17805,
+      13763,
+      61576
+    ]
+  },
+  {
+    "Id": 10963,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      21009,
+      21571,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 11007,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      58486,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 11114,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      66236,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12406,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      21809,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12556,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      69710,
+      69711,
+      69712,
+      69713,
+      69714,
+      69715,
+      69716
+    ]
+  },
+  {
+    "Id": 12591,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      17215,
+      17557,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12665,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      48844,
+      48863,
+      48865,
+      48866,
+      48867,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12667,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      69246,
+      69247,
+      69248,
+      69250,
+      69251,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12767,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      54538,
+      54582,
+      54583,
+      54584,
+      54596,
+      54597,
+      54598
+    ]
+  },
+  {
+    "Id": 12773,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      59829,
+      59844,
+      59850,
+      59851,
+      59852,
+      59853,
+      59854
+    ]
+  },
+  {
+    "Id": 12877,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      62451,
+      62452,
+      62468,
+      62469,
+      62470,
+      62471,
+      0
+    ]
+  },
+  {
+    "Id": 12896,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      63205,
+      63200,
+      63199,
+      54601,
+      54600,
+      54599,
+      54598
+    ]
+  },
+  {
+    "Id": 12897,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      54597,
+      54596,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12898,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      54597,
+      54598,
+      59850,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 12977,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      70779,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 14143,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      8671,
+      2221,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 14190,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      26732,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 14397,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 11,
+    "DataEntries": [
+      14396,
+      2221,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 14431,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      48945,
+      48950,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "Id": 14455,
+    "LocalizedTextIdDisplayString": 0,
+    "Type": 1,
+    "DataEntries": [
+      74824,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+]

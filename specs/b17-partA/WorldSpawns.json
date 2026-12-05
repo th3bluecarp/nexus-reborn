@@ -1,0 +1,2801 @@
+[
+  {
+    "Id": 27,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2962.48,
+    "Y": -968.15,
+    "Z": -3936.06,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 28,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2991.23,
+    "Y": -977.609,
+    "Z": -3882.11,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 29,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 3007.85,
+    "Y": -977.852,
+    "Z": -3864.45,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 30,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2844.94,
+    "Y": -971.036,
+    "Z": -3812.93,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 31,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2927.56,
+    "Y": -960.223,
+    "Z": -3736.79,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 32,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2924.78,
+    "Y": -970.179,
+    "Z": -3861.89,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 33,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2739.54,
+    "Y": -965.412,
+    "Z": -3794.81,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 34,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2733.79,
+    "Y": -972.434,
+    "Z": -3858.1,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 35,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2795.75,
+    "Y": -968.916,
+    "Z": -3886.68,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 36,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2712.45,
+    "Y": -941.053,
+    "Z": -3732.9,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 37,
+    "CreatureId": 4148,
+    "World": 51,
+    "Area": 694,
+    "X": 2864.27,
+    "Y": -963.192,
+    "Z": -3701.84,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 289,
+    "CreatureId": 14237,
+    "World": 51,
+    "Area": 2843,
+    "X": 3821.86,
+    "Y": -1031.72,
+    "Z": -3883.84,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 593,
+    "CreatureId": 17215,
+    "World": 51,
+    "Area": 2843,
+    "X": 3857.93,
+    "Y": -994.844,
+    "Z": -3858.01,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 707,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 2963.69,
+    "Y": -962.398,
+    "Z": -3962.55,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 708,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 2966.7,
+    "Y": -958.128,
+    "Z": -3979.27,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 709,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 2977.34,
+    "Y": -975.678,
+    "Z": -3892.6,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 711,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 3017.61,
+    "Y": -979.981,
+    "Z": -3866.98,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 712,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 3014.25,
+    "Y": -975.875,
+    "Z": -3853.84,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 714,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 3001.3,
+    "Y": -979.777,
+    "Z": -3882.42,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 716,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 2981.36,
+    "Y": -973.695,
+    "Z": -3924.44,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 717,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 2960.25,
+    "Y": -968.147,
+    "Z": -3933.96,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 718,
+    "CreatureId": 17322,
+    "World": 51,
+    "Area": 694,
+    "X": 3011.15,
+    "Y": -979.622,
+    "Z": -3941.38,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 721,
+    "CreatureId": 17326,
+    "World": 51,
+    "Area": 2843,
+    "X": 3828.61,
+    "Y": -1032.31,
+    "Z": -3888.64,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 722,
+    "CreatureId": 17326,
+    "World": 51,
+    "Area": 2843,
+    "X": 3811.8,
+    "Y": -1033.46,
+    "Z": -3907,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 723,
+    "CreatureId": 17326,
+    "World": 51,
+    "Area": 2843,
+    "X": 3809.06,
+    "Y": -1033.91,
+    "Z": -3904.79,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 724,
+    "CreatureId": 17326,
+    "World": 51,
+    "Area": 322,
+    "X": 3853.48,
+    "Y": -1021.78,
+    "Z": -3974.08,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 725,
+    "CreatureId": 17326,
+    "World": 51,
+    "Area": 322,
+    "X": 3800.48,
+    "Y": -1034.7,
+    "Z": -3919.23,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 726,
+    "CreatureId": 17327,
+    "World": 51,
+    "Area": 322,
+    "X": 3800.48,
+    "Y": -1034.7,
+    "Z": -3919.23,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 727,
+    "CreatureId": 17327,
+    "World": 51,
+    "Area": 322,
+    "X": 3821.1,
+    "Y": -1030.91,
+    "Z": -3941.72,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 728,
+    "CreatureId": 17327,
+    "World": 51,
+    "Area": 322,
+    "X": 3830.76,
+    "Y": -1026.81,
+    "Z": -3961.07,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 729,
+    "CreatureId": 17327,
+    "World": 51,
+    "Area": 2843,
+    "X": 3811.8,
+    "Y": -1033.46,
+    "Z": -3907,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 730,
+    "CreatureId": 17327,
+    "World": 51,
+    "Area": 322,
+    "X": 3818.58,
+    "Y": -1031.56,
+    "Z": -3938.5,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 731,
+    "CreatureId": 17328,
+    "World": 51,
+    "Area": 322,
+    "X": 3817.7,
+    "Y": -1031.43,
+    "Z": -3936.78,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 732,
+    "CreatureId": 17328,
+    "World": 51,
+    "Area": 322,
+    "X": 3853.48,
+    "Y": -1021.78,
+    "Z": -3974.08,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 862,
+    "CreatureId": 17427,
+    "World": 51,
+    "Area": 13,
+    "X": 3747.35,
+    "Y": -1078.13,
+    "Z": -3877.32,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 863,
+    "CreatureId": 17427,
+    "World": 51,
+    "Area": 13,
+    "X": 3764.62,
+    "Y": -1084,
+    "Z": -3880.09,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 864,
+    "CreatureId": 17429,
+    "World": 51,
+    "Area": 13,
+    "X": 3748.25,
+    "Y": -1084.36,
+    "Z": -3885.14,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 865,
+    "CreatureId": 17429,
+    "World": 51,
+    "Area": 13,
+    "X": 3747.35,
+    "Y": -1078.13,
+    "Z": -3877.32,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 866,
+    "CreatureId": 17432,
+    "World": 51,
+    "Area": 13,
+    "X": 3764.62,
+    "Y": -1084,
+    "Z": -3880.09,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 867,
+    "CreatureId": 17432,
+    "World": 51,
+    "Area": 13,
+    "X": 3748.25,
+    "Y": -1084.36,
+    "Z": -3885.14,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 868,
+    "CreatureId": 17432,
+    "World": 51,
+    "Area": 13,
+    "X": 3747.35,
+    "Y": -1078.13,
+    "Z": -3877.32,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 872,
+    "CreatureId": 17462,
+    "World": 51,
+    "Area": 322,
+    "X": 3928.72,
+    "Y": -1030.1,
+    "Z": -3845.23,
+    "Type": 4,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 873,
+    "CreatureId": 17463,
+    "World": 51,
+    "Area": 322,
+    "X": 3939.66,
+    "Y": -1043.15,
+    "Z": -3837,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 892,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 13,
+    "X": 3762.5,
+    "Y": -1084.14,
+    "Z": -3900.59,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 893,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 322,
+    "X": 3779.15,
+    "Y": -1081.24,
+    "Z": -3912.37,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 894,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 322,
+    "X": 3800.28,
+    "Y": -1080.02,
+    "Z": -3920.79,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 895,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 322,
+    "X": 3787.64,
+    "Y": -1079.89,
+    "Z": -3951.7,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 896,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 13,
+    "X": 3758.86,
+    "Y": -1082.21,
+    "Z": -3878.64,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 897,
+    "CreatureId": 17542,
+    "World": 51,
+    "Area": 322,
+    "X": 3805.87,
+    "Y": -1079.77,
+    "Z": -3913.72,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 898,
+    "CreatureId": 17543,
+    "World": 51,
+    "Area": 13,
+    "X": 3768.45,
+    "Y": -1084.25,
+    "Z": -3885.83,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 899,
+    "CreatureId": 17543,
+    "World": 51,
+    "Area": 13,
+    "X": 3769.26,
+    "Y": -1081.29,
+    "Z": -3929.62,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900,
+    "CreatureId": 17543,
+    "World": 51,
+    "Area": 322,
+    "X": 3786.85,
+    "Y": -1080.4,
+    "Z": -3908.25,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 902,
+    "CreatureId": 17543,
+    "World": 51,
+    "Area": 13,
+    "X": 3761.38,
+    "Y": -1084.25,
+    "Z": -3890.51,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 903,
+    "CreatureId": 17543,
+    "World": 51,
+    "Area": 2843,
+    "X": 3813.19,
+    "Y": -1079.38,
+    "Z": -3928.69,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 904,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 322,
+    "X": 3784.86,
+    "Y": -1083.86,
+    "Z": -3896.58,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 905,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 322,
+    "X": 3786.36,
+    "Y": -1080.49,
+    "Z": -3926.05,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 906,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 2843,
+    "X": 3818.21,
+    "Y": -1080.06,
+    "Z": -3910.97,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 907,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 13,
+    "X": 3775.93,
+    "Y": -1080.93,
+    "Z": -3943.72,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 908,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 13,
+    "X": 3747.94,
+    "Y": -1078.36,
+    "Z": -3879.19,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 909,
+    "CreatureId": 17544,
+    "World": 51,
+    "Area": 322,
+    "X": 3794.8,
+    "Y": -1082.29,
+    "Z": -3896.29,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 921,
+    "CreatureId": 17633,
+    "World": 51,
+    "Area": 2843,
+    "X": 3863.84,
+    "Y": -995.322,
+    "Z": -3857.3,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1037,
+    "CreatureId": 18341,
+    "World": 51,
+    "Area": 786,
+    "X": 4945.71,
+    "Y": -1222.38,
+    "Z": -4260.92,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1038,
+    "CreatureId": 18342,
+    "World": 51,
+    "Area": 786,
+    "X": 4940.75,
+    "Y": -1222.69,
+    "Z": -4188.19,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1039,
+    "CreatureId": 18414,
+    "World": 51,
+    "Area": 13,
+    "X": 4966.53,
+    "Y": -1224.67,
+    "Z": -4222.98,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1099,
+    "CreatureId": 18563,
+    "World": 51,
+    "Area": 322,
+    "X": 3961.7,
+    "Y": -1043.18,
+    "Z": -3866.24,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1101,
+    "CreatureId": 18563,
+    "World": 51,
+    "Area": 322,
+    "X": 3889.36,
+    "Y": -999.133,
+    "Z": -3908.69,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1103,
+    "CreatureId": 18563,
+    "World": 51,
+    "Area": 322,
+    "X": 3935.5,
+    "Y": -1044.42,
+    "Z": -3841,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1104,
+    "CreatureId": 18563,
+    "World": 51,
+    "Area": 322,
+    "X": 3936.25,
+    "Y": -1044.08,
+    "Z": -3821.9,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1134,
+    "CreatureId": 18628,
+    "World": 51,
+    "Area": 694,
+    "X": 2883.34,
+    "Y": -967.185,
+    "Z": -3906.28,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1248,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 3022.68,
+    "Y": -979.323,
+    "Z": -3949.96,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1249,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2955.23,
+    "Y": -972.222,
+    "Z": -3869.05,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1250,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2886.76,
+    "Y": -968.461,
+    "Z": -3753.15,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1251,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2858.92,
+    "Y": -960.066,
+    "Z": -3946.54,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1252,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2940.43,
+    "Y": -955.032,
+    "Z": -3734.47,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1253,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2914.52,
+    "Y": -954.746,
+    "Z": -3976.76,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1254,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2717.61,
+    "Y": -971.686,
+    "Z": -3811.83,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1255,
+    "CreatureId": 19193,
+    "World": 51,
+    "Area": 694,
+    "X": 2812.54,
+    "Y": -966.979,
+    "Z": -3786.19,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1467,
+    "CreatureId": 19755,
+    "World": 51,
+    "Area": 322,
+    "X": 3934.78,
+    "Y": -1036.11,
+    "Z": -3955.04,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1543,
+    "CreatureId": 20215,
+    "World": 51,
+    "Area": 694,
+    "X": 2880.94,
+    "Y": -970.742,
+    "Z": -3814.69,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1544,
+    "CreatureId": 20215,
+    "World": 51,
+    "Area": 694,
+    "X": 2856.54,
+    "Y": -958.445,
+    "Z": -3952.66,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1545,
+    "CreatureId": 20215,
+    "World": 51,
+    "Area": 13,
+    "X": 2940.43,
+    "Y": -949.788,
+    "Z": -4029.89,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1546,
+    "CreatureId": 20215,
+    "World": 51,
+    "Area": 694,
+    "X": 2706.97,
+    "Y": -966.617,
+    "Z": -3793.4,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1560,
+    "CreatureId": 20259,
+    "World": 51,
+    "Area": 322,
+    "X": 3788.42,
+    "Y": -1080.43,
+    "Z": -3916.88,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1569,
+    "CreatureId": 20371,
+    "World": 51,
+    "Area": 322,
+    "X": 3917.5,
+    "Y": -1042.9,
+    "Z": -3851.12,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1611,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 322,
+    "X": 3962.77,
+    "Y": -1037.43,
+    "Z": -3905.44,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1612,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 322,
+    "X": 3915.5,
+    "Y": -1041.76,
+    "Z": -3981.75,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1634,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 694,
+    "X": 2899.62,
+    "Y": -951.371,
+    "Z": -3997.89,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1635,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 694,
+    "X": 2877.29,
+    "Y": -961.556,
+    "Z": -3939.29,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1636,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 694,
+    "X": 2915.27,
+    "Y": -964.222,
+    "Z": -3740.84,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1637,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 694,
+    "X": 2897.81,
+    "Y": -953.286,
+    "Z": -3986.6,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1638,
+    "CreatureId": 20528,
+    "World": 51,
+    "Area": 694,
+    "X": 2721.25,
+    "Y": -973.497,
+    "Z": -3861.01,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1681,
+    "CreatureId": 20729,
+    "World": 51,
+    "Area": 786,
+    "X": 4932.08,
+    "Y": -1223.39,
+    "Z": -4285.12,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1682,
+    "CreatureId": 20730,
+    "World": 51,
+    "Area": 786,
+    "X": 4924.1,
+    "Y": -1223.72,
+    "Z": -4165.61,
+    "Type": 4,
+    "NearWorldLocation2Ids": [
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1683,
+    "CreatureId": 20730,
+    "World": 51,
+    "Area": 786,
+    "X": 4924.02,
+    "Y": -1223.52,
+    "Z": -4166.36,
+    "Type": 4,
+    "NearWorldLocation2Ids": [
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1684,
+    "CreatureId": 20742,
+    "World": 51,
+    "Area": 786,
+    "X": 4930.5,
+    "Y": -1220.13,
+    "Z": -4283.42,
+    "Type": 11,
+    "NearWorldLocation2Ids": [
+      15868,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1686,
+    "CreatureId": 20746,
+    "World": 51,
+    "Area": 786,
+    "X": 4923.15,
+    "Y": -1222.33,
+    "Z": -4167.67,
+    "Type": 11,
+    "NearWorldLocation2Ids": [
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1946,
+    "CreatureId": 20905,
+    "World": 51,
+    "Area": 322,
+    "X": 3857.51,
+    "Y": -1020.18,
+    "Z": -3976.99,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1947,
+    "CreatureId": 20905,
+    "World": 51,
+    "Area": 322,
+    "X": 3800.48,
+    "Y": -1034.29,
+    "Z": -3917.27,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1948,
+    "CreatureId": 20905,
+    "World": 51,
+    "Area": 2843,
+    "X": 3827.25,
+    "Y": -1031.87,
+    "Z": -3887.27,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1949,
+    "CreatureId": 20905,
+    "World": 51,
+    "Area": 322,
+    "X": 3819.74,
+    "Y": -1031.37,
+    "Z": -3940.36,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1953,
+    "CreatureId": 20906,
+    "World": 51,
+    "Area": 322,
+    "X": 3854.46,
+    "Y": -1020.77,
+    "Z": -3979.26,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1954,
+    "CreatureId": 20906,
+    "World": 51,
+    "Area": 2843,
+    "X": 3828.61,
+    "Y": -1031.79,
+    "Z": -3886.71,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1955,
+    "CreatureId": 20906,
+    "World": 51,
+    "Area": 322,
+    "X": 3823.09,
+    "Y": -1030.81,
+    "Z": -3941.72,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1956,
+    "CreatureId": 20906,
+    "World": 51,
+    "Area": 322,
+    "X": 3801.88,
+    "Y": -1034.48,
+    "Z": -3917.84,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1958,
+    "CreatureId": 20908,
+    "World": 51,
+    "Area": 322,
+    "X": 3948.35,
+    "Y": -1042.13,
+    "Z": -3960.5,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1968,
+    "CreatureId": 20910,
+    "World": 51,
+    "Area": 2843,
+    "X": 3808.72,
+    "Y": -1033.66,
+    "Z": -3906.77,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1969,
+    "CreatureId": 20910,
+    "World": 51,
+    "Area": 322,
+    "X": 3831.27,
+    "Y": -1027.58,
+    "Z": -3958.12,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2334,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2845.65,
+    "Y": -968.032,
+    "Z": -3761.39,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2335,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2849.03,
+    "Y": -967.447,
+    "Z": -3747.62,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2336,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2825.84,
+    "Y": -963.882,
+    "Z": -3739.03,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2337,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2827.65,
+    "Y": -965.451,
+    "Z": -3749.22,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2338,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2839.38,
+    "Y": -966.969,
+    "Z": -3752.64,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2339,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2823.12,
+    "Y": -965.928,
+    "Z": -3760.56,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2340,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2840.23,
+    "Y": -966.157,
+    "Z": -3739.34,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2341,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2832,
+    "Y": -967.414,
+    "Z": -3766.58,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2342,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2817.77,
+    "Y": -962.336,
+    "Z": -3736.29,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2343,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2872.21,
+    "Y": -967.717,
+    "Z": -3743.91,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2344,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2852.15,
+    "Y": -965.859,
+    "Z": -3723.97,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2345,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2839.45,
+    "Y": -968.057,
+    "Z": -3768,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2346,
+    "CreatureId": 21132,
+    "World": 51,
+    "Area": 694,
+    "X": 2814.11,
+    "Y": -963.822,
+    "Z": -3753.68,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2347,
+    "CreatureId": 21146,
+    "World": 51,
+    "Area": 694,
+    "X": 2893.78,
+    "Y": -966.325,
+    "Z": -3740.32,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2375,
+    "CreatureId": 21302,
+    "World": 51,
+    "Area": 694,
+    "X": 2893.78,
+    "Y": -966.325,
+    "Z": -3740.32,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2376,
+    "CreatureId": 21302,
+    "World": 51,
+    "Area": 694,
+    "X": 2882.39,
+    "Y": -967.487,
+    "Z": -3740.5,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2521,
+    "CreatureId": 21897,
+    "World": 51,
+    "Area": 694,
+    "X": 2895.93,
+    "Y": -960.31,
+    "Z": -3920.78,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2560,
+    "CreatureId": 23177,
+    "World": 51,
+    "Area": 322,
+    "X": 3951.02,
+    "Y": -1043.63,
+    "Z": -3961.44,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2561,
+    "CreatureId": 23177,
+    "World": 51,
+    "Area": 322,
+    "X": 3952.5,
+    "Y": -1043.71,
+    "Z": -3959.08,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2593,
+    "CreatureId": 23274,
+    "World": 51,
+    "Area": 694,
+    "X": 3011.93,
+    "Y": -976.217,
+    "Z": -3951.23,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2594,
+    "CreatureId": 23274,
+    "World": 51,
+    "Area": 694,
+    "X": 2924.43,
+    "Y": -970.842,
+    "Z": -3824.7,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2595,
+    "CreatureId": 23274,
+    "World": 51,
+    "Area": 694,
+    "X": 2809.56,
+    "Y": -967.784,
+    "Z": -3813.51,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2633,
+    "CreatureId": 23296,
+    "World": 51,
+    "Area": 322,
+    "X": 3882.71,
+    "Y": -999.412,
+    "Z": -3881.51,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2665,
+    "CreatureId": 23580,
+    "World": 51,
+    "Area": 786,
+    "X": 4939.48,
+    "Y": -1222.67,
+    "Z": -4265.09,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2666,
+    "CreatureId": 23581,
+    "World": 51,
+    "Area": 786,
+    "X": 4934.27,
+    "Y": -1222.5,
+    "Z": -4184.17,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2667,
+    "CreatureId": 23582,
+    "World": 51,
+    "Area": 786,
+    "X": 4939.48,
+    "Y": -1222.17,
+    "Z": -4265.09,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2668,
+    "CreatureId": 23583,
+    "World": 51,
+    "Area": 786,
+    "X": 4934.27,
+    "Y": -1222,
+    "Z": -4184.17,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2670,
+    "CreatureId": 23594,
+    "World": 51,
+    "Area": 786,
+    "X": 4939.48,
+    "Y": -1224.45,
+    "Z": -4262.67,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2671,
+    "CreatureId": 23595,
+    "World": 51,
+    "Area": 786,
+    "X": 4934.46,
+    "Y": -1224.45,
+    "Z": -4186.93,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2673,
+    "CreatureId": 23836,
+    "World": 51,
+    "Area": 13,
+    "X": 4980.06,
+    "Y": -1222.1,
+    "Z": -4222.38,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2689,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 322,
+    "X": 3847.19,
+    "Y": -1021.81,
+    "Z": -3979.09,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2690,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 322,
+    "X": 3796.97,
+    "Y": -1034.2,
+    "Z": -3915.21,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2691,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 2843,
+    "X": 3820.42,
+    "Y": -1031.57,
+    "Z": -3880.32,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2692,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 322,
+    "X": 3828,
+    "Y": -1028.48,
+    "Z": -3954.08,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2693,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 2843,
+    "X": 3837.5,
+    "Y": -1031.65,
+    "Z": -3898.26,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2715,
+    "CreatureId": 24518,
+    "World": 51,
+    "Area": 694,
+    "X": 2863.3,
+    "Y": -953.259,
+    "Z": -3976.83,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2816,
+    "CreatureId": 24861,
+    "World": 51,
+    "Area": 322,
+    "X": 3941.19,
+    "Y": -1036.7,
+    "Z": -3945.55,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2819,
+    "CreatureId": 24861,
+    "World": 51,
+    "Area": 322,
+    "X": 3934.68,
+    "Y": -1030.14,
+    "Z": -3902.11,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2820,
+    "CreatureId": 24861,
+    "World": 51,
+    "Area": 322,
+    "X": 3931.45,
+    "Y": -1042.75,
+    "Z": -3976.38,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2831,
+    "CreatureId": 24861,
+    "World": 51,
+    "Area": 694,
+    "X": 2951.49,
+    "Y": -953.31,
+    "Z": -3998.25,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2832,
+    "CreatureId": 24861,
+    "World": 51,
+    "Area": 694,
+    "X": 2793.19,
+    "Y": -970.341,
+    "Z": -3862.01,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2843,
+    "CreatureId": 25321,
+    "World": 51,
+    "Area": 786,
+    "X": 4926.48,
+    "Y": -1224.68,
+    "Z": -4224.03,
+    "Type": 32,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2874,
+    "CreatureId": 26130,
+    "World": 51,
+    "Area": 694,
+    "X": 2920.84,
+    "Y": -963.048,
+    "Z": -3737.86,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2875,
+    "CreatureId": 26130,
+    "World": 51,
+    "Area": 694,
+    "X": 2925.14,
+    "Y": -961.112,
+    "Z": -3736.28,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2885,
+    "CreatureId": 26306,
+    "World": 51,
+    "Area": 694,
+    "X": 2958.46,
+    "Y": -971.576,
+    "Z": -3844.63,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2970,
+    "CreatureId": 26369,
+    "World": 51,
+    "Area": 2843,
+    "X": 3825.01,
+    "Y": -992.07,
+    "Z": -3871.67,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 2983,
+    "CreatureId": 26369,
+    "World": 51,
+    "Area": 694,
+    "X": 2914.05,
+    "Y": -963.435,
+    "Z": -3928.27,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3012,
+    "CreatureId": 27927,
+    "World": 51,
+    "Area": 2843,
+    "X": 3848.72,
+    "Y": -1000.64,
+    "Z": -3906.83,
+    "Type": 5,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3081,
+    "CreatureId": 35000,
+    "World": 51,
+    "Area": 322,
+    "X": 3940.3,
+    "Y": -1044.81,
+    "Z": -3845.14,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3082,
+    "CreatureId": 35000,
+    "World": 51,
+    "Area": 322,
+    "X": 3941.64,
+    "Y": -1044.82,
+    "Z": -3834.74,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3083,
+    "CreatureId": 35000,
+    "World": 51,
+    "Area": 322,
+    "X": 3939.57,
+    "Y": -1044.91,
+    "Z": -3841.66,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3098,
+    "CreatureId": 35001,
+    "World": 51,
+    "Area": 322,
+    "X": 3978.74,
+    "Y": -1044.14,
+    "Z": -3879.7,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3099,
+    "CreatureId": 35001,
+    "World": 51,
+    "Area": 322,
+    "X": 3906.82,
+    "Y": -1054.44,
+    "Z": -3749.72,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3100,
+    "CreatureId": 35003,
+    "World": 51,
+    "Area": 322,
+    "X": 3978.74,
+    "Y": -1044.14,
+    "Z": -3879.7,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3110,
+    "CreatureId": 35003,
+    "World": 51,
+    "Area": 322,
+    "X": 3903.07,
+    "Y": -1054.1,
+    "Z": -3746.24,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3205,
+    "CreatureId": 35719,
+    "World": 51,
+    "Area": 694,
+    "X": 2947.59,
+    "Y": -971.874,
+    "Z": -3853.08,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3217,
+    "CreatureId": 35954,
+    "World": 51,
+    "Area": 2843,
+    "X": 3883.26,
+    "Y": -994.814,
+    "Z": -3866.62,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3413,
+    "CreatureId": 37460,
+    "World": 51,
+    "Area": 322,
+    "X": 3910.28,
+    "Y": -1039.19,
+    "Z": -3979.48,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3491,
+    "CreatureId": 37515,
+    "World": 51,
+    "Area": 2843,
+    "X": 3842.49,
+    "Y": -1027.49,
+    "Z": -3876.88,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3492,
+    "CreatureId": 37515,
+    "World": 51,
+    "Area": 322,
+    "X": 3938.17,
+    "Y": -1044.72,
+    "Z": -3817.49,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3682,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2969.02,
+    "Y": -969.532,
+    "Z": -3935.68,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3683,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2859.01,
+    "Y": -961.075,
+    "Z": -3918.64,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3685,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2918.59,
+    "Y": -969.998,
+    "Z": -3805.4,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3686,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2853.01,
+    "Y": -966.996,
+    "Z": -3735.45,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3688,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2764.41,
+    "Y": -931.615,
+    "Z": -3692.67,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3691,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2766.44,
+    "Y": -961.278,
+    "Z": -3775.64,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3692,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2775.74,
+    "Y": -969.592,
+    "Z": -3881.18,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      14022,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3693,
+    "CreatureId": 47945,
+    "World": 51,
+    "Area": 694,
+    "X": 2704.04,
+    "Y": -944.842,
+    "Z": -3742.24,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3838,
+    "CreatureId": 52954,
+    "World": 51,
+    "Area": 322,
+    "X": 3805.32,
+    "Y": -1019.47,
+    "Z": -3926.71,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3926,
+    "CreatureId": 61561,
+    "World": 51,
+    "Area": 694,
+    "X": 2846.14,
+    "Y": -967.439,
+    "Z": -3885.71,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 3927,
+    "CreatureId": 61561,
+    "World": 51,
+    "Area": 694,
+    "X": 2697.97,
+    "Y": -955.172,
+    "Z": -3764.18,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 4031,
+    "CreatureId": 69891,
+    "World": 51,
+    "Area": 322,
+    "X": 3932.53,
+    "Y": -1031.38,
+    "Z": -3907.47,
+    "Type": 32,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 4040,
+    "CreatureId": 73052,
+    "World": 51,
+    "Area": 2843,
+    "X": 3861.09,
+    "Y": -996.01,
+    "Z": -3865.72,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 4041,
+    "CreatureId": 75145,
+    "World": 51,
+    "Area": 2843,
+    "X": 3861.09,
+    "Y": -996.01,
+    "Z": -3865.72,
+    "Type": 10,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900187,
+    "CreatureId": 18029,
+    "World": 51,
+    "Area": 13,
+    "X": 4963,
+    "Y": -1222.1,
+    "Z": -4222,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900195,
+    "CreatureId": 18409,
+    "World": 51,
+    "Area": 13,
+    "X": 4980,
+    "Y": -1222.1,
+    "Z": -4222,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900196,
+    "CreatureId": 18415,
+    "World": 51,
+    "Area": 13,
+    "X": 4963,
+    "Y": -1222.1,
+    "Z": -4222,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900200,
+    "CreatureId": 18476,
+    "World": 51,
+    "Area": 13,
+    "X": 4963,
+    "Y": -1222.1,
+    "Z": -4222,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900201,
+    "CreatureId": 18476,
+    "World": 51,
+    "Area": 13,
+    "X": 4963,
+    "Y": -1222.1,
+    "Z": -4222,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 900418,
+    "CreatureId": 23448,
+    "World": 51,
+    "Area": 13,
+    "X": 4964,
+    "Y": -1222.1,
+    "Z": -4221,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      15868,
+      15869,
+      16147
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 901122,
+    "CreatureId": 34932,
+    "World": 51,
+    "Area": 2843,
+    "X": 3862,
+    "Y": -996.01,
+    "Z": -3872,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      12792
+    ],
+    "InHiddenMineSubZone": false
+  },
+  {
+    "Id": 1300016,
+    "CreatureId": 18902,
+    "World": 51,
+    "Area": 694,
+    "X": 2884.94,
+    "Y": -970.74,
+    "Z": -3811.69,
+    "Type": 0,
+    "NearWorldLocation2Ids": [
+      14022,
+      15672,
+      16309,
+      16836
+    ],
+    "InHiddenMineSubZone": false
+  }
+]

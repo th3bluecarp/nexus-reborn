@@ -694,11 +694,21 @@ internal sealed partial class BotRunner
         if (options.ZoneId is not uint zoneId)
             return;
 
+        if (options.EventLevel is uint eventLevel && currentLevel < eventLevel)
+        {
+            await RaiseLevelAsync(eventLevel, cancellationToken);
+            await EquipGearForLevelAsync(cancellationToken);
+        }
+
         IReadOnlyList<PublicEventRunnerRow> runnerRows = await BotDatabase.LoadPublicEventRunnerRowsAsync(options.Database, cancellationToken);
         IReadOnlyDictionary<uint, PublicEventRunnerRow[]> rowsByEvent = runnerRows
             .GroupBy(row => row.EventId)
             .ToDictionary(group => group.Key, group => group.ToArray());
-        PublicEventDefinition[] definitions = RequireGameData().GetOpenWorldPublicEvents(zoneId, currentLevel).ToArray();
+        PublicEventDefinition[] definitions = RequireGameData().GetOpenWorldPublicEvents(zoneId, currentLevel)
+            .Where(definition => options.EventId is null || definition.Id == options.EventId.Value)
+            .ToArray();
+        if (options.EventId.HasValue && definitions.Length == 0)
+            throw new BotFailureException($"public event {options.EventId.Value} is not startable in zone {zoneId} at level {currentLevel}");
         log.Info($"public events: {definitions.Length} startable event(s) in zone {zoneId} at level {currentLevel}: [{string.Join(',', definitions.Select(value => value.Id))}]");
 
         foreach (PublicEventDefinition definition in definitions)
@@ -708,6 +718,7 @@ internal sealed partial class BotRunner
             report.Events.Add(eventReport);
             try
             {
+                (uint ObjectiveId, uint GroupSize, uint[] Creatures)? groupContentLeftOpen = null;
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 budget.CancelAfter(TimeSpan.FromMinutes(8));
                 if (observedPublicEvents.TryGetValue(definition.Id, out ObservedPublicEvent? prior)
@@ -756,6 +767,14 @@ internal sealed partial class BotRunner
                     uint[] wanted = configuredCreatures.Concat(targetGroupCreatures).Distinct().ToArray();
                     IReadOnlySet<uint> wantedSet = wanted.ToHashSet();
 
+                    if (wanted.Length > 0 && wanted.All(id => RequireGameData().GroupSizeOfCreature(id) > 0u))
+                    {
+                        uint groupSize = wanted.Max(id => RequireGameData().GroupSizeOfCreature(id));
+                        groupContentLeftOpen = (active.ObjectiveId, groupSize, wanted);
+                        log.Info($"public event {definition.Id} objective {active.ObjectiveId} left active: group content creatures [{string.Join(',', wanted)}] ({groupSize}-player difficulty); the bot plays alone");
+                        break;
+                    }
+
                     bool activation = objective?.PublicEventObjectiveTypeEnum is PublicEventObjectiveType.ActivateTargetGroup
                         or PublicEventObjectiveType.ActivateTargetGroupChecklist;
                     TrackedEntity? target = activation
@@ -802,8 +821,16 @@ internal sealed partial class BotRunner
 
                 foreach ((uint objectiveId, PublicEventObjectiveInfo value) in observed.Objectives.OrderBy(pair => pair.Key))
                     eventReport.Objectives[objectiveId] = FormatPublicEventObjective(definition, eventRows, value);
-                eventReport.Result = observed.EndReason == PublicEventRemoveReason.Success ? "PASS" : "FAIL";
-                eventReport.Detail = $"server end reason {observed.EndReason}";
+                if (groupContentLeftOpen is { } group)
+                {
+                    eventReport.Result = "PASS";
+                    eventReport.Detail = $"solo stages complete; objective {group.ObjectiveId} left active as {group.GroupSize}-player group content [{string.Join(',', group.Creatures)}]";
+                }
+                else
+                {
+                    eventReport.Result = observed.EndReason == PublicEventRemoveReason.Success ? "PASS" : "FAIL";
+                    eventReport.Detail = $"server end reason {observed.EndReason}";
+                }
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

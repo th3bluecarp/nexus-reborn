@@ -1,0 +1,44 @@
+[
+  {
+    "Id": 2,
+    "PublicEventId": 782,
+    "RewardPropertyId": 1,
+    "Data": 0,
+    "Offset": 1
+  },
+  {
+    "Id": 3,
+    "PublicEventId": 783,
+    "RewardPropertyId": 2,
+    "Data": 5,
+    "Offset": 1
+  },
+  {
+    "Id": 4,
+    "PublicEventId": 784,
+    "RewardPropertyId": 2,
+    "Data": 7,
+    "Offset": 1
+  },
+  {
+    "Id": 5,
+    "PublicEventId": 918,
+    "RewardPropertyId": 39,
+    "Data": 15,
+    "Offset": 0.5
+  },
+  {
+    "Id": 6,
+    "PublicEventId": 918,
+    "RewardPropertyId": 39,
+    "Data": 16,
+    "Offset": 0.5
+  },
+  {
+    "Id": 7,
+    "PublicEventId": 918,
+    "RewardPropertyId": 39,
+    "Data": 17,
+    "Offset": 0.5
+  }
+]

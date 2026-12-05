@@ -61,7 +61,9 @@ internal sealed record RunOptions(
     bool RelogCheck = false,
     int MissionsReserveMinutes = 0,
     string? DumpEntityCommands = null,
-    bool Events = false);
+    bool Events = false,
+    uint? EventId = null,
+    uint? EventLevel = null);
 
 internal enum BotFaction
 {
@@ -121,7 +123,7 @@ internal static class CliOptions
         Usage:
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
-          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--events 0|1] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--events 0|1] [--event <id>] [--level <1..50>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
           NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
           NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--faction exile|dominion] <connection options from run>
 
@@ -273,7 +275,7 @@ internal static class CliOptions
 
     private static RunOptions ParseRun(Dictionary<string, string> values)
     {
-        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "events", "missions-first", "missions-only", "missions-reserve-minutes", "relog-check", "chain", "start", "max-minutes", "keep-character", "dump-entity-commands", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
+        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "events", "event", "level", "missions-first", "missions-only", "missions-reserve-minutes", "relog-check", "chain", "start", "max-minutes", "keep-character", "dump-entity-commands", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
 
         bool hasQuest = values.TryGetValue("quest", out string? questValue);
         bool hasZone = values.TryGetValue("zone", out string? zoneValue);
@@ -359,6 +361,24 @@ internal static class CliOptions
             throw new ArgumentException("--events 1 is available only with --zone.");
         if (events && onlyQuestIds.Count > 0)
             throw new ArgumentException("--events 1 cannot be combined with --only-quests.");
+        uint? eventId = null;
+        if (values.TryGetValue("event", out string? eventValue))
+        {
+            if (!uint.TryParse(eventValue, out uint parsedEvent) || parsedEvent == 0u)
+                throw new ArgumentException("--event must be a positive integer.");
+            if (!events)
+                throw new ArgumentException("--event needs --events 1.");
+            eventId = parsedEvent;
+        }
+        uint? eventLevel = null;
+        if (values.TryGetValue("level", out string? levelValue))
+        {
+            if (!uint.TryParse(levelValue, out uint parsedLevel) || parsedLevel is < 1u or > 50u)
+                throw new ArgumentException("--level must be from 1 through 50.");
+            if (!events)
+                throw new ArgumentException("--level needs --events 1.");
+            eventLevel = parsedLevel;
+        }
         Endpoint? sts = values.TryGetValue("sts", out string? stsValue) ? Endpoint.Parse(stsValue) : null;
         string? password = values.TryGetValue("password", out string? passwordValue) && !string.IsNullOrWhiteSpace(passwordValue)
             ? passwordValue
@@ -464,7 +484,9 @@ internal static class CliOptions
             relogCheck,
             missionsReserveMinutes,
             values.TryGetValue("dump-entity-commands", out string? dumpName) && !string.IsNullOrWhiteSpace(dumpName) ? dumpName.Trim() : null,
-            events);
+            events,
+            eventId,
+            eventLevel);
     }
 
     private static Dictionary<string, string> ParsePairs(string[] args)
