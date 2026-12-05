@@ -1,4 +1,4 @@
-# Loads Batch 17's event runner rows into the live world database.
+# Loads the current event runner rows into the live world database.
 # The connection string is read from standard input so credentials are never written to disk or command lines.
 $ErrorActionPreference = 'Stop'
 $sql = 'D:\NexusForever\incoming\events.sql'
@@ -29,12 +29,12 @@ $dump = "$tools\mariadb\bin\mariadb-dump.exe"
 $env:MYSQL_PWD = $password
 $query = @'
 SELECT
-  (SELECT COUNT(*) FROM public_event_stage WHERE eventId IN (49,245)),
-  (SELECT COUNT(*) FROM public_event_objective_unit WHERE objectiveId IN (978,979,980,218,60,61));
+  (SELECT COUNT(*) FROM public_event_stage WHERE eventId IN (49,245,262,263,264)),
+  (SELECT COUNT(*) FROM public_event_objective_unit WHERE objectiveId IN (978,979,980,218,60,61,1020,1021,1022));
 '@
 
 'before (stages, units): ' + ((& $maria -h 127.0.0.1 -P 3307 -u $user -N -B -e $query nexus_forever_world) -join ' ')
-$backup = "D:\NexusForever\backup\events-before-b17-$(Get-Date -Format yyyyMMdd-HHmmss).sql"
+$backup = "D:\NexusForever\backup\events-before-b18-$(Get-Date -Format yyyyMMdd-HHmmss).sql"
 & $dump -h 127.0.0.1 -P 3307 -u $user nexus_forever_world public_event_stage public_event_objective_unit --result-file=$backup
 if ($LASTEXITCODE -ne 0) { 'BACKUP FAILED'; exit 1 }
 'backup ' + (Get-Item $backup).Length + ' bytes ' + $backup
@@ -42,4 +42,5 @@ Get-Content -LiteralPath $sql -Raw | & $maria -h 127.0.0.1 -P 3307 -u $user --de
 if ($LASTEXITCODE -ne 0) { 'LOAD FAILED'; exit 1 }
 'after  (stages, units): ' + ((& $maria -h 127.0.0.1 -P 3307 -u $user -N -B -e $query nexus_forever_world) -join ' ')
 'EVENTS-APPLIED'
+'RESTART REQUIRED: event runner data is loaded only at world-server startup'
 $env:MYSQL_PWD = $null

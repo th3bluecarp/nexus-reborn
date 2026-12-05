@@ -867,20 +867,21 @@ internal sealed partial class BotRunner
     private async Task WalkToPublicEventAsync(PublicEventDefinition definition, CancellationToken cancellationToken)
     {
         WorldLocation2Entry location = definition.Location;
+        var tablePosition = new Vector3(location.Position0, location.Position1, location.Position2);
+        Vector3 destination = OpenWorldEventStartPosition.Resolve(definition.Id, tablePosition);
         if (currentWorldId != location.WorldId)
         {
             log.Info($"public event {definition.Id}: moving from world {currentWorldId} to its start in world {location.WorldId}");
-            await TeleportToLocationAsync(location, 0f, cancellationToken);
+            await TeleportToWorldPositionAsync(destination, location.WorldId, cancellationToken);
             if (currentWorldId != location.WorldId)
                 throw new BotFailureException($"public event {definition.Id} starts in world {location.WorldId}, but cross-world travel ended in world {currentWorldId}");
         }
 
-        var destination = new Vector3(location.Position0, location.Position1, location.Position2);
         const float stepDistance = 2f;
         const float speed = 8f;
         float stopDistance = Math.Max(10f, Math.Min(30f, location.Radius));
         log.Info(FormattableString.Invariant(
-            $"public event {definition.Id}: walking from ({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}) to WorldLocation2 {location.Id} ({destination.X:0.0},{destination.Y:0.0},{destination.Z:0.0}), stopping within {stopDistance:0.0} m"));
+            $"public event {definition.Id}: walking from ({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}) to resolved start for WorldLocation2 {location.Id} ({destination.X:0.0},{destination.Y:0.0},{destination.Z:0.0}), stopping within {stopDistance:0.0} m"));
 
         Vector3 rotation = Vector3.Zero;
         while (Vector3.Distance(lastPosition, destination) > stopDistance)
@@ -7489,6 +7490,25 @@ internal sealed partial class BotRunner
         if (includeWorld)
             await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerPlayerEnteredWorld, cancellationToken);
         lastPosition = new Vector3(location.Position0 + offsetX, location.Position1, location.Position2);
+    }
+
+    private async Task TeleportToWorldPositionAsync(
+        Vector3 destination,
+        uint worldId,
+        CancellationToken cancellationToken)
+    {
+        bool includeWorld = currentWorldId != worldId;
+        if (includeWorld)
+            entities.Clear();
+
+        // TeleportCommand(Vector3) intentionally adds two metres on X/Z; compensate so lastPosition is exact.
+        string command = PacketCodec.TeleportCommand(destination - new Vector3(2f, 0f, 2f));
+        if (includeWorld)
+            command += $" {worldId}";
+        await SendTeleportAsync(command, includeWorld, cancellationToken);
+        if (includeWorld)
+            await ReadWorldUntilAsync(packet => packet.Opcode == GameMessageOpcode.ServerPlayerEnteredWorld, cancellationToken);
+        lastPosition = destination;
     }
 
     private async Task TeleportToSpawnLocationAsync(Spawn spawn, CancellationToken cancellationToken)

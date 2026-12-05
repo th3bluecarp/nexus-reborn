@@ -1,9 +1,12 @@
--- Batch 17 open-world public-event runner data.
+-- Batch 17/18 open-world public-event runner data.
 -- Stage order is invented (see docs/reborn/SEMANTICS.md); objective ids and the known
 -- dynamic count come from Tower's PublicEventObjective table.
 
-DELETE FROM `public_event_stage` WHERE `eventId` IN (49, 245);
+DELETE FROM `public_event_stage` WHERE `eventId` IN (49, 245, 262, 263, 264);
 INSERT INTO `public_event_stage` (`eventId`, `stage`, `objectiveId`, `targetCount`) VALUES
+    (262, 1, 1020, NULL),
+    (263, 1, 1021, NULL),
+    (264, 1, 1022, NULL),
     (245, 1, 978, NULL),
     (245, 2, 979, NULL),
     (245, 3, 980, NULL),
@@ -11,13 +14,32 @@ INSERT INTO `public_event_stage` (`eventId`, `stage`, `objectiveId`, `targetCoun
     (49,  2, 60,  50),
     (49,  3, 61,  NULL);
 
-DELETE FROM `public_event_objective_unit` WHERE `objectiveId` IN (978, 979, 980, 218, 60, 61);
+DELETE FROM `public_event_objective_unit` WHERE `objectiveId` IN (978, 979, 980, 218, 60, 61, 1020, 1021, 1022);
 
 -- Creature ids below come from Tower Creature2 descriptions/names: hostile Eldan Purifiers 18347/18425,
 -- Demonroot Stumpkin 22287, Rockgnasher Canimid 21809, Stalagmight 18628.
 -- Placements, counts and respawn intervals are invented; docs/reborn/SEMANTICS.md records the Part A evidence.
 INSERT INTO `public_event_objective_unit`
     (`objectiveId`, `creatureId`, `x`, `y`, `z`, `count`, `respawnSeconds`) VALUES
+    -- Hidden Mine Exterminate populations use documented nearby surface anchors because the cave geometry is absent.
+    -- Marauders: hostile Algoroc Cartel solo creatures.
+    (1020, 17427, 3312.12, -1010.51, -3850.91, 1, 0),
+    (1020, 17429, 3315.12, -1010.51, -3845.91, 1, 0),
+    (1020, 17432, 3321.12, -1010.51, -3845.91, 1, 0),
+    (1020, 17427, 3324.12, -1010.51, -3850.91, 1, 0),
+    (1020, 17429, 3318.12, -1010.51, -3855.91, 1, 0),
+    -- Skeech: hostile Duskfall Cave solo creatures from Algoroc.
+    (1021, 20978, 4081.05, -1052.72, -3874.28, 1, 0),
+    (1021, 20979, 4084.05, -1052.72, -3869.28, 1, 0),
+    (1021, 20978, 4090.05, -1052.72, -3869.28, 1, 0),
+    (1021, 20979, 4093.05, -1052.72, -3874.28, 1, 0),
+    (1021, 20978, 4087.05, -1052.72, -3879.28, 1, 0),
+    -- Augmented creatures: hostile Algoroc Tract 3 solo variants.
+    (1022, 21001, 4568.81, -1070.34, -4118.40, 1, 0),
+    (1022, 21003, 4571.81, -1070.34, -4113.40, 1, 0),
+    (1022, 21004, 4577.81, -1070.34, -4113.40, 1, 0),
+    (1022, 21003, 4580.81, -1070.34, -4118.40, 1, 0),
+    (1022, 21004, 4574.81, -1070.34, -4123.40, 1, 0),
     -- Purifiers stand beside Security Avatars 2667/2668 in the two control-room holdouts.
     -- Exact Mark I/II rows 21009/21571 are FriendlyToAll and cannot satisfy a kill objective.
     (978, 18347, 4942.48, -1222.17, -4265.09, 1,  0),

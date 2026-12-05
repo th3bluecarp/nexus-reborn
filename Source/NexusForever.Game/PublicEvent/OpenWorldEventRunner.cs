@@ -191,7 +191,13 @@ namespace NexusForever.Game.PublicEvent
             if (!OpenWorldEventRunnerRules.CanCreditKill(status, publicEvent.HasFinished))
                 return;
 
-            publicEvent.UpdateObjective(player, row.ObjectiveId, 1);
+            IPublicEventObjective objective = FindObjective(row.ObjectiveId);
+            int remainingUnits = unitsByObjective.GetValueOrDefault(row.ObjectiveId)?.Count ?? 0;
+            int credit = OpenWorldEventRunnerRules.KillCredit(
+                objective?.Entry.PublicEventObjectiveTypeEnum ?? PublicEventObjectiveType.KillEventObjectiveUnit,
+                remainingUnits);
+            if (credit > 0)
+                publicEvent.UpdateObjective(player, row.ObjectiveId, credit);
             if (row.RespawnSeconds > 0u && !publicEvent.HasFinished
                 && FindObjective(row.ObjectiveId)?.Status == PublicEventStatus.Active)
                 pendingSpawns.Add(new PendingSpawn(row, row.RespawnSeconds));

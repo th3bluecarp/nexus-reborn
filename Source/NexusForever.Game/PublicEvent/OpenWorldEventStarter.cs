@@ -3,6 +3,7 @@ using NexusForever.Game.Abstract.Map;
 using NexusForever.Game.Abstract.PublicEvent;
 using NexusForever.Game.Map.Search;
 using NexusForever.Game.Static.Reputation;
+using NexusForever.Game.Static.PublicEvent;
 using NexusForever.GameTable;
 using NexusForever.GameTable.Model;
 using NLog;
@@ -109,7 +110,8 @@ namespace NexusForever.Game.PublicEvent
 
         private List<IPlayer> GetPlayersInRange(EventState state)
         {
-            var position = new System.Numerics.Vector3(state.Location.Position0, state.Location.Position1, state.Location.Position2);
+            var tablePosition = new System.Numerics.Vector3(state.Location.Position0, state.Location.Position1, state.Location.Position2);
+            System.Numerics.Vector3 position = OpenWorldEventStartPosition.Resolve(state.Entry.Id, tablePosition);
             float radius = Math.Max(state.Location.Radius, MinStartRadius);
 
             var check = new SearchCheckRange<IPlayer>();

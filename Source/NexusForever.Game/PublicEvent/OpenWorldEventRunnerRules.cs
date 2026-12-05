@@ -21,5 +21,12 @@ namespace NexusForever.Game.PublicEvent
 
         public static bool CanCreditKill(PublicEventStatus objectiveStatus, bool eventFinished)
             => objectiveStatus == PublicEventStatus.Active && !eventFinished;
+
+        /// <summary>
+        /// Exterminate has no table count: its configured population supplies the boundary and credits once when empty.
+        /// Other configured kill objectives credit every death.
+        /// </summary>
+        public static int KillCredit(PublicEventObjectiveType type, int remainingConfiguredUnits)
+            => type == PublicEventObjectiveType.Exterminate && remainingConfiguredUnits > 0 ? 0 : 1;
     }
 }
