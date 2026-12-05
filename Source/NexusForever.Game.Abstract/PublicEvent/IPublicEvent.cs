@@ -31,6 +31,16 @@ namespace NexusForever.Game.Abstract.PublicEvent
         IEnumerable<IPublicEventTeam> GetTeams();
 
         /// <summary>
+        /// Notify scripts and any attached data runner that an objective status changed.
+        /// </summary>
+        void OnObjectiveStatus(IPublicEventObjective objective);
+
+        /// <summary>
+        /// Return whether this objective must succeed before the event can finish.
+        /// </summary>
+        bool IsObjectiveRequired(uint objectiveId);
+
+        /// <summary>
         /// Set the current phase of the <see cref="IPublicEvent"/>.
         /// </summary>
         /// <remarks>
@@ -65,6 +75,11 @@ namespace NexusForever.Game.Abstract.PublicEvent
         /// Update any objective for the team the <see cref="IPlayer"/> is on that meets the supplied type, objectId and count.
         /// </summary>
         void UpdateObjective(IPlayer player, PublicEventObjectiveType type, uint objectId, int count);
+
+        /// <summary>
+        /// Update a specific objective for the team the supplied player belongs to.
+        /// </summary>
+        void UpdateObjective(IPlayer player, uint objectiveId, int count);
 
         /// <summary>
         /// Update any objective for any team that meets the supplied <see cref="PublicEventObjectiveType"/>, objectId and count.

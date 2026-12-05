@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Numerics;
 using NexusForever.Game.Static.Entity;
+using NexusForever.Game.Static.Entity.Movement.Command.State;
 using NexusForever.Game.Static.Loot;
 using NexusForever.Game.Static.PlayerPath;
+using NexusForever.Game.Static.PublicEvent;
 using NexusForever.Game.Static.Quest;
 using NexusForever.Game.Static.Spell;
 using NexusForever.GameTable.Model;
@@ -91,6 +93,13 @@ internal sealed partial class BotRunner
     private bool teleportRefused;
     private const int TeleportRefusedRetries = 5;
     private readonly Dictionary<ushort, PathMissionStatus> pathMissionStates = [];
+    private sealed class ObservedPublicEvent
+    {
+        public required uint EventId { get; init; }
+        public Dictionary<uint, PublicEventObjectiveInfo> Objectives { get; } = [];
+        public PublicEventRemoveReason? EndReason { get; set; }
+    }
+    private readonly Dictionary<uint, ObservedPublicEvent> observedPublicEvents = [];
     private readonly List<uint> questNpcAttemptCreatureIds = [];
     private readonly List<string> questNpcAttemptDetails = [];
     /// <summary>
@@ -396,6 +405,8 @@ internal sealed partial class BotRunner
                 // 95 minutes: their missions come first and the quests fill whatever budget is left
                 await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
                 await RunRequestedQuestAsync(wholeRun.Token);
+                if (options.Events)
+                    await RunPublicEventsAsync(wholeRun.Token);
             }
             else
             {
@@ -405,15 +416,18 @@ internal sealed partial class BotRunner
                     await RunQuestPhaseWithMissionReserveAsync(runStarted, wholeRun.Token);
                 else
                     await RunRequestedQuestAsync(wholeRun.Token);
+                if (options.Events)
+                    await RunPublicEventsAsync(wholeRun.Token);
                 if (options.Paths)
                     await RunPathMissionsWithOptionalRelogAsync(wholeRun.Token);
             }
 
             bool failed = report.Quests.Any(questReport => questReport.Result == "FAIL")
-                || report.Missions.Any(missionReport => missionReport.Result == "FAIL");
+                || report.Missions.Any(missionReport => missionReport.Result == "FAIL")
+                || report.Events.Any(eventReport => eventReport.Result == "FAIL");
             report.Result = failed ? "FAIL" : "PASS";
             report.Failure = failed
-                ? $"{report.Quests.Count(questReport => questReport.Result == "FAIL")} quest(s) and {report.Missions.Count(missionReport => missionReport.Result == "FAIL")} path mission(s) failed"
+                ? $"{report.Quests.Count(questReport => questReport.Result == "FAIL")} quest(s), {report.Missions.Count(missionReport => missionReport.Result == "FAIL")} path mission(s), and {report.Events.Count(eventReport => eventReport.Result == "FAIL")} public event(s) failed"
                 : null;
             exitCode = failed ? 1 : 0;
         }
@@ -673,6 +687,176 @@ internal sealed partial class BotRunner
                 log.Info($"{name}: {(step.Ok ? "OK" : "FAIL")} ({step.ElapsedMs} ms): {step.Detail}");
             }
         }
+    }
+
+    private async Task RunPublicEventsAsync(CancellationToken cancellationToken)
+    {
+        if (options.ZoneId is not uint zoneId)
+            return;
+
+        IReadOnlyList<PublicEventRunnerRow> runnerRows = await BotDatabase.LoadPublicEventRunnerRowsAsync(options.Database, cancellationToken);
+        IReadOnlyDictionary<uint, PublicEventRunnerRow[]> rowsByEvent = runnerRows
+            .GroupBy(row => row.EventId)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        PublicEventDefinition[] definitions = RequireGameData().GetOpenWorldPublicEvents(zoneId, currentLevel).ToArray();
+        log.Info($"public events: {definitions.Length} startable event(s) in zone {zoneId} at level {currentLevel}: [{string.Join(',', definitions.Select(value => value.Id))}]");
+
+        foreach (PublicEventDefinition definition in definitions)
+        {
+            PublicEventRunnerRow[] eventRows = rowsByEvent.GetValueOrDefault(definition.Id) ?? [];
+            var eventReport = new PublicEventRunReport { EventId = definition.Id, Name = definition.Name };
+            report.Events.Add(eventReport);
+            try
+            {
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                budget.CancelAfter(TimeSpan.FromMinutes(8));
+                if (observedPublicEvents.TryGetValue(definition.Id, out ObservedPublicEvent? prior)
+                    && prior.EndReason is not null)
+                    observedPublicEvents.Remove(definition.Id);
+                await WalkToPublicEventAsync(definition, budget.Token);
+
+                DateTimeOffset startDeadline = DateTimeOffset.UtcNow.AddSeconds(20);
+                while (!observedPublicEvents.ContainsKey(definition.Id) && DateTimeOffset.UtcNow < startDeadline)
+                    await TryReadWorldPacketAsync(TimeSpan.FromSeconds(2), budget.Token);
+                if (!observedPublicEvents.TryGetValue(definition.Id, out ObservedPublicEvent? observed))
+                {
+                    eventReport.Result = "SKIPPED";
+                    eventReport.Detail = "no ServerPublicEventStart within 20 seconds at its start location";
+                    continue;
+                }
+                eventReport.Started = true;
+
+                var attemptedActivationGuids = new HashSet<uint>();
+                while (observed.EndReason is null)
+                {
+                    PublicEventObjectiveInfo? active = observed.Objectives.Values
+                        .Where(objective => objective.Status == PublicEventStatus.Active)
+                        .OrderBy(objective => eventRows.FirstOrDefault(row => row.ObjectiveId == objective.ObjectiveId)?.Stage ?? uint.MaxValue)
+                        .ThenBy(objective => objective.ObjectiveId)
+                        .FirstOrDefault();
+                    if (active is null)
+                    {
+                        await TryReadWorldPacketAsync(TimeSpan.FromSeconds(2), budget.Token);
+                        continue;
+                    }
+
+                    PublicEventObjectiveEntry? objective = definition.Objectives.FirstOrDefault(value => value.Id == active.ObjectiveId);
+                    uint[] configuredCreatures = eventRows
+                        .Where(row => row.ObjectiveId == active.ObjectiveId && row.CreatureId.HasValue)
+                        .Select(row => row.CreatureId!.Value)
+                        .Distinct()
+                        .ToArray();
+                    bool objectIsTargetGroup = objective?.PublicEventObjectiveTypeEnum is PublicEventObjectiveType.KillTargetGroup
+                        or PublicEventObjectiveType.KillClusterTargetGroup
+                        or PublicEventObjectiveType.ActivateTargetGroup
+                        or PublicEventObjectiveType.ActivateTargetGroupChecklist;
+                    uint[] targetGroupCreatures = objectIsTargetGroup && objective!.ObjectId != 0u
+                        ? RequireGameData().ResolveTargetGroup(objective.ObjectId).ToArray()
+                        : [];
+                    uint[] wanted = configuredCreatures.Concat(targetGroupCreatures).Distinct().ToArray();
+                    IReadOnlySet<uint> wantedSet = wanted.ToHashSet();
+
+                    bool activation = objective?.PublicEventObjectiveTypeEnum is PublicEventObjectiveType.ActivateTargetGroup
+                        or PublicEventObjectiveType.ActivateTargetGroupChecklist;
+                    TrackedEntity? target = activation
+                        ? entities.FindNearestVisible(wantedSet, lastPosition, 400f, attemptedActivationGuids)
+                        : entities.FindNearestVisibleNonPlayer(wantedSet, lastPosition, 400f);
+                    if (target is null)
+                    {
+                        await TryReadWorldPacketAsync(TimeSpan.FromSeconds(2), budget.Token);
+                        continue;
+                    }
+
+                    if (activation)
+                    {
+                        if (target.Position is Vector3 targetPosition && Vector3.DistanceSquared(lastPosition, targetPosition) > 9f)
+                        {
+                            Vector3 direction = Vector3.Normalize(targetPosition - lastPosition);
+                            Vector3 next = targetPosition - direction * 2f;
+                            Vector3 rotation = new(MathF.Atan2(-direction.X, -direction.Z), MathF.Asin(-Math.Clamp(direction.Y, -1f, 1f)), 0f);
+                            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
+                                PacketCodec.ClientPlayerMovement(next, Vector3.Zero, Vector3.Zero, rotation, StateFlags.None), budget.Token);
+                            lastPosition = next;
+                        }
+                        bool Progressed()
+                            => observed.Objectives.TryGetValue(active.ObjectiveId, out PublicEventObjectiveInfo? latest)
+                                && (latest.Status != active.Status || latest.ObjectiveData != active.ObjectiveData);
+                        ActivationOutcome outcome = await RunPathActivationFlowAsync(
+                            target,
+                            Progressed,
+                            TimeSpan.FromSeconds(8),
+                            budget.Token);
+                        if (Progressed() || outcome == ActivationOutcome.TargetNotUsable)
+                            attemptedActivationGuids.Add(target.Guid);
+                        log.Info($"public event {definition.Id} objective {active.ObjectiveId}: activated creature {target.CreatureId} guid {target.Guid}: {outcome}");
+                    }
+                    else if (wanted.Length > 0)
+                    {
+                        _ = await FightUntilDeathAsync(target.Guid, budget.Token);
+                    }
+                    else
+                    {
+                        await TryReadWorldPacketAsync(TimeSpan.FromSeconds(2), budget.Token);
+                    }
+                }
+
+                foreach ((uint objectiveId, PublicEventObjectiveInfo value) in observed.Objectives.OrderBy(pair => pair.Key))
+                    eventReport.Objectives[objectiveId] = FormatPublicEventObjective(definition, eventRows, value);
+                eventReport.Result = observed.EndReason == PublicEventRemoveReason.Success ? "PASS" : "FAIL";
+                eventReport.Detail = $"server end reason {observed.EndReason}";
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                eventReport.Result = "FAIL";
+                eventReport.Detail = "8 minute event budget expired";
+            }
+            catch (Exception exception)
+            {
+                eventReport.Result = "FAIL";
+                eventReport.Detail = exception.Message;
+                log.Info($"public event {definition.Id} failed: {exception.Message}");
+            }
+            finally
+            {
+                if (observedPublicEvents.TryGetValue(definition.Id, out ObservedPublicEvent? finalObserved))
+                    foreach ((uint objectiveId, PublicEventObjectiveInfo value) in finalObserved.Objectives.OrderBy(pair => pair.Key))
+                        eventReport.Objectives[objectiveId] = FormatPublicEventObjective(definition, eventRows, value);
+                eventReport.EndTimestamp = DateTimeOffset.UtcNow;
+            }
+        }
+    }
+
+    private async Task WalkToPublicEventAsync(PublicEventDefinition definition, CancellationToken cancellationToken)
+    {
+        WorldLocation2Entry location = definition.Location;
+        if (currentWorldId != location.WorldId)
+            throw new BotFailureException($"public event {definition.Id} starts in world {location.WorldId}, but the quest phase ended in world {currentWorldId}");
+
+        var destination = new Vector3(location.Position0, location.Position1, location.Position2);
+        const float stepDistance = 2f;
+        const float speed = 8f;
+        float stopDistance = Math.Max(10f, Math.Min(30f, location.Radius));
+        log.Info(FormattableString.Invariant(
+            $"public event {definition.Id}: walking from ({lastPosition.X:0.0},{lastPosition.Y:0.0},{lastPosition.Z:0.0}) to WorldLocation2 {location.Id} ({destination.X:0.0},{destination.Y:0.0},{destination.Z:0.0}), stopping within {stopDistance:0.0} m"));
+
+        Vector3 rotation = Vector3.Zero;
+        while (Vector3.Distance(lastPosition, destination) > stopDistance)
+        {
+            Vector3 delta = destination - lastPosition;
+            Vector3 direction = Vector3.Normalize(delta);
+            Vector3 next = lastPosition + direction * Math.Min(stepDistance, Math.Max(0f, delta.Length() - stopDistance));
+            rotation = new Vector3(
+                MathF.Atan2(-direction.X, -direction.Z),
+                MathF.Asin(-Math.Clamp(direction.Y, -1f, 1f)),
+                0f);
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
+                PacketCodec.ClientPlayerMovement(next, direction * speed, direction, rotation, StateFlags.Move), cancellationToken);
+            lastPosition = next;
+            await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
+            PacketCodec.ClientPlayerMovement(lastPosition, Vector3.Zero, Vector3.Zero, rotation, StateFlags.None), cancellationToken);
     }
 
     private async Task<string> ConnectWorldAsync(CancellationToken cancellationToken)
@@ -7692,6 +7876,38 @@ internal sealed partial class BotRunner
         }
     }
 
+    private static string DescribePublicEventObjective(PublicEventObjectiveInfo objective)
+        => FormattableString.Invariant($"{objective.ObjectiveId}:{objective.Status} data={objective.ObjectiveData} dynamicMax={objective.DynamicMax} display={objective.DisplayCount:0.##}");
+
+    private static string FormatPublicEventObjective(
+        PublicEventDefinition definition,
+        IReadOnlyList<PublicEventRunnerRow> eventRows,
+        PublicEventObjectiveInfo value)
+    {
+        PublicEventObjectiveEntry? objective = definition.Objectives.FirstOrDefault(entry => entry.Id == value.ObjectiveId);
+        bool checklist = objective?.PublicEventObjectiveTypeEnum is PublicEventObjectiveType.ActivateTargetGroupChecklist
+            or PublicEventObjectiveType.TalkToChecklist;
+        uint progress = checklist ? (uint)BitOperations.PopCount(value.ObjectiveData) : value.ObjectiveData;
+        uint target = value.DynamicMax;
+        if (target == 0u)
+            target = eventRows.FirstOrDefault(row => row.ObjectiveId == value.ObjectiveId)?.TargetCount
+                ?? objective?.Count
+                ?? 0u;
+        return $"{value.Status} {progress}/{target}";
+    }
+
+    private void ObservePublicEventObjective(PublicEventObjectiveInfo objective, string packetType)
+    {
+        ObservedPublicEvent? observed = observedPublicEvents.Values.LastOrDefault(value => value.Objectives.ContainsKey(objective.ObjectiveId));
+        if (observed is null)
+            log.Info($"public event objective {packetType} {DescribePublicEventObjective(objective)} (event start not observed)");
+        else
+        {
+            observed.Objectives[objective.ObjectiveId] = objective;
+            log.Info($"public event {observed.EventId} objective {packetType} {DescribePublicEventObjective(objective)}");
+        }
+    }
+
     private async Task HandleWorldPacketAsync(ProtocolPacket packet, CancellationToken cancellationToken)
     {
         try
@@ -7793,6 +8009,36 @@ internal sealed partial class BotRunner
                 case GameMessageOpcode.ServerPlayerEnteredWorld:
                     worldLoadPending = false;
                     break;
+                case GameMessageOpcode.ServerPublicEventStart:
+                {
+                    PublicEventStartInfo start = PacketCodec.ParsePublicEventStart(packet.Body);
+                    var observed = new ObservedPublicEvent { EventId = start.EventId };
+                    foreach (PublicEventObjectiveInfo objective in start.Objectives)
+                        observed.Objectives[objective.ObjectiveId] = objective;
+                    observedPublicEvents[start.EventId] = observed;
+                    log.Info($"public event {start.EventId} started team={start.Team}; objectives=[{string.Join(", ", start.Objectives.Select(DescribePublicEventObjective))}]");
+                    break;
+                }
+                case GameMessageOpcode.ServerPublicEventObjectiveUpdate:
+                {
+                    PublicEventObjectiveInfo objective = PacketCodec.ParsePublicEventObjectiveUpdate(packet.Body);
+                    ObservePublicEventObjective(objective, "update");
+                    break;
+                }
+                case GameMessageOpcode.ServerPublicEventObjectiveStatusUpdate:
+                {
+                    PublicEventObjectiveInfo objective = PacketCodec.ParsePublicEventObjectiveStatusUpdate(packet.Body);
+                    ObservePublicEventObjective(objective, "status");
+                    break;
+                }
+                case GameMessageOpcode.ServerPublicEventEnd:
+                {
+                    PublicEventEndInfo end = PacketCodec.ParsePublicEventEnd(packet.Body);
+                    if (observedPublicEvents.TryGetValue(end.EventId, out ObservedPublicEvent? observed))
+                        observed.EndReason = end.Reason;
+                    log.Info($"public event {end.EventId} ended reason={end.Reason} elapsed={end.ElapsedTimeMs}ms");
+                    break;
+                }
                 case GameMessageOpcode.ServerEntityCreate:
                 {
                     TrackedEntity entity = entities.ParseCreate(packet.Body);
@@ -8326,7 +8572,9 @@ internal sealed partial class BotRunner
             }
         }
         catch (Exception exception) when (packet.Opcode is GameMessageOpcode.ServerEntityCreate
-            or GameMessageOpcode.ServerChat or GameMessageOpcode.ServerActionSet)
+            or GameMessageOpcode.ServerChat or GameMessageOpcode.ServerActionSet
+            or GameMessageOpcode.ServerPublicEventStart or GameMessageOpcode.ServerPublicEventObjectiveUpdate
+            or GameMessageOpcode.ServerPublicEventObjectiveStatusUpdate or GameMessageOpcode.ServerPublicEventEnd)
         {
             log.Info($"skipped malformed {packet.Opcode} body: {exception.Message}");
         }

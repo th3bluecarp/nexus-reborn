@@ -9,6 +9,7 @@ using NexusForever.Game.Static.Entity.Movement.Command.State;
 using NexusForever.Game.Static.Group;
 using NexusForever.Game.Static.Loot;
 using NexusForever.Game.Static.PlayerPath;
+using NexusForever.Game.Static.PublicEvent;
 using NexusForever.Game.Static.Quest;
 using NexusForever.Game.Static.Spell;
 using NexusForever.GameTable.Model;
@@ -108,9 +109,43 @@ internal sealed record PathSoldierHoldoutStatus(
     int DelayTime,
     int WaveIndex,
     int StartTimeOffset);
+internal sealed record PublicEventObjectiveInfo(
+    uint ObjectiveId,
+    PublicEventStatus Status,
+    uint ObjectiveData,
+    uint DynamicMax,
+    float DisplayCount);
+internal sealed record PublicEventStartInfo(uint EventId, PublicEventTeam Team, IReadOnlyList<PublicEventObjectiveInfo> Objectives);
+internal sealed record PublicEventEndInfo(uint EventId, PublicEventRemoveReason Reason, uint ElapsedTimeMs);
 
 internal static class PacketCodec
 {
+    public static PublicEventStartInfo ParsePublicEventStart(byte[] body) => Read(body, reader =>
+    {
+        uint eventId = reader.ReadUInt(14);
+        PublicEventTeam team = reader.ReadEnum<PublicEventTeam>(14);
+        _ = reader.ReadUInt();
+        _ = reader.ReadBit();
+        uint count = reader.ReadUInt();
+        var objectives = new List<PublicEventObjectiveInfo>(checked((int)count));
+        for (uint i = 0; i < count; i++)
+            objectives.Add(ReadPublicEventObjective(reader));
+        return new PublicEventStartInfo(eventId, team, objectives);
+    });
+
+    public static PublicEventObjectiveInfo ParsePublicEventObjectiveUpdate(byte[] body)
+        => Read(body, ReadPublicEventObjective);
+
+    public static PublicEventObjectiveInfo ParsePublicEventObjectiveStatusUpdate(byte[] body) => Read(body, reader =>
+    {
+        uint objectiveId = reader.ReadUInt(15);
+        (PublicEventStatus status, uint objectiveData, uint dynamicMax, float displayCount) = ReadPublicEventObjectiveStatus(reader);
+        return new PublicEventObjectiveInfo(objectiveId, status, objectiveData, dynamicMax, displayCount);
+    });
+
+    public static PublicEventEndInfo ParsePublicEventEnd(byte[] body) => Read(body, reader =>
+        new PublicEventEndInfo(reader.ReadUInt(14), reader.ReadEnum<PublicEventRemoveReason>(32), reader.ReadUInt()));
+
     public static byte[] ClientHelloAuth(string email, Guid token) => Write(writer =>
     {
         writer.Write(16042u);
@@ -949,6 +984,56 @@ internal static class PacketCodec
         using var stream = new MemoryStream(body, writable: false);
         using var reader = new GamePacketReader(stream);
         return action(reader);
+    }
+
+    private static PublicEventObjectiveInfo ReadPublicEventObjective(GamePacketReader reader)
+    {
+        uint objectiveId = reader.ReadUInt(15);
+        (PublicEventStatus status, uint objectiveData, uint dynamicMax, float displayCount) = ReadPublicEventObjectiveStatus(reader);
+        _ = reader.ReadBit();
+        _ = reader.ReadUInt();
+        _ = reader.ReadUInt();
+        uint locations = reader.ReadUInt();
+        for (uint i = 0; i < locations; i++)
+            _ = reader.ReadUInt();
+        uint regions = reader.ReadUInt();
+        for (uint i = 0; i < regions; i++)
+        {
+            _ = reader.ReadUShort(15);
+            _ = reader.ReadUInt(17);
+        }
+        return new PublicEventObjectiveInfo(objectiveId, status, objectiveData, dynamicMax, displayCount);
+    }
+
+    private static (PublicEventStatus Status, uint ObjectiveData, uint DynamicMax, float DisplayCount) ReadPublicEventObjectiveStatus(GamePacketReader reader)
+    {
+        PublicEventStatus status = reader.ReadEnum<PublicEventStatus>(32);
+        uint objectiveData = reader.ReadUInt();
+        uint dynamicMax = reader.ReadUInt();
+        float displayCount = reader.ReadSingle();
+        _ = reader.ReadUInt();
+        PublicEventObjectiveDataType dataType = reader.ReadEnum<PublicEventObjectiveDataType>(3);
+        switch (dataType)
+        {
+            case PublicEventObjectiveDataType.Empty:
+                _ = reader.ReadByte();
+                break;
+            case PublicEventObjectiveDataType.CapturePointDefend:
+            case PublicEventObjectiveDataType.CapturePoint:
+                _ = reader.ReadUInt();
+                break;
+            case PublicEventObjectiveDataType.VirtualItemDepot:
+                uint itemCount = reader.ReadUInt();
+                for (uint i = 0; i < itemCount; i++)
+                {
+                    _ = reader.ReadUInt(14);
+                    _ = reader.ReadUInt();
+                }
+                break;
+            default:
+                throw new InvalidDataException($"Unsupported public event objective data type {dataType}.");
+        }
+        return (status, objectiveData, dynamicMax, displayCount);
     }
 
     private static PathMissionStatus ReadPathMission(GamePacketReader reader, bool includeState)

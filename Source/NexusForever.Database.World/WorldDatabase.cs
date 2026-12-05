@@ -139,6 +139,27 @@ namespace NexusForever.Database.World
                 .ToImmutableList();
         }
 
+        public ImmutableList<PublicEventStageModel> GetPublicEventStages()
+        {
+            using var context = new WorldContext(config);
+            return context.PublicEventStage
+                .AsNoTracking()
+                .OrderBy(row => row.EventId)
+                .ThenBy(row => row.Stage)
+                .ThenBy(row => row.ObjectiveId)
+                .ToImmutableList();
+        }
+
+        public ImmutableList<PublicEventObjectiveUnitModel> GetPublicEventObjectiveUnits()
+        {
+            using var context = new WorldContext(config);
+            return context.PublicEventObjectiveUnit
+                .AsNoTracking()
+                .OrderBy(row => row.ObjectiveId)
+                .ThenBy(row => row.CreatureId)
+                .ToImmutableList();
+        }
+
         public ImmutableList<CreatureInfoPropertyModel> GetCreateInfoProperties()
         {
             using var context = new WorldContext(config);

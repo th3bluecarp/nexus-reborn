@@ -48,6 +48,12 @@ namespace NexusForever.Game.Configuration.Model
         /// </summary>
         public bool PatrolResume { get; set; } = true;
 
+        /// <summary>
+        /// Enables the data-driven stage and creature runner for scriptless open-world public events.
+        /// Events without rows in the world tables are unchanged.
+        /// </summary>
+        public bool OpenWorldEventRunner { get; set; } = true;
+
         public ushort RealmId { get; set; }
         public string MessageOfTheDay { get; set; }
         public uint LengthOfInGameDay { get; set; }

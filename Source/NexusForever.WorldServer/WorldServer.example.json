@@ -36,6 +36,7 @@
         "CreatureMoveSpeedOverrideOnDatabaseSpawns": true,
         "MovingCreatureAggro": true,
         "PatrolResume": true,
+        "OpenWorldEventRunner": true,
         "PartyBots": {
             "Enabled": false,
             "BotPath": "NexusForever.Bot.dll",

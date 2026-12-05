@@ -19,6 +19,7 @@ internal sealed class RunReport
     public List<ObjectiveReport> Objectives { get; } = [];
     public List<QuestRunReport> Quests { get; } = [];
     public List<PathMissionRunReport> Missions { get; } = [];
+    public List<PublicEventRunReport> Events { get; } = [];
     public RunSummary Summary { get; private set; } = new();
     public string Result { get; set; } = "FAIL";
     public string? Failure { get; set; }
@@ -38,6 +39,10 @@ internal sealed class RunReport
             MissionFailed = Missions.Count(mission => mission.Result == "FAIL"),
             MissionSkipped = Missions.Count(mission => mission.Result == "SKIPPED"),
             MissionUnsupported = Missions.Count(mission => mission.Result == "UNSUPPORTED"),
+            EventTotal = Events.Count,
+            EventPassed = Events.Count(publicEvent => publicEvent.Result == "PASS"),
+            EventFailed = Events.Count(publicEvent => publicEvent.Result == "FAIL"),
+            EventSkipped = Events.Count(publicEvent => publicEvent.Result == "SKIPPED"),
             UnsupportedTypes = Quests.SelectMany(quest => quest.Objectives)
                 .Where(objective => objective.Failure?.StartsWith("unsupported objective type ", StringComparison.Ordinal) == true)
                 .Select(objective => objective.Type)
@@ -69,6 +74,7 @@ internal sealed class RunReport
         builder.AppendLine();
         builder.AppendLine($"{Summary.Total} quests: {Summary.Passed} passed, {Summary.Failed} failed, {Summary.Skipped} skipped{(Summary.Unfinished > 0 ? $", {Summary.Unfinished} unfinished (run budget)" : "")}. Character: {Escape(CharacterName)}. Elapsed: {(EndTimestamp - StartTimestamp).TotalSeconds:0.0}s.");
         builder.AppendLine($"{Summary.MissionTotal} path missions: {Summary.MissionPassed} passed, {Summary.MissionFailed} failed, {Summary.MissionSkipped} skipped, {Summary.MissionUnsupported} unsupported.");
+        builder.AppendLine($"{Summary.EventTotal} public events: {Summary.EventPassed} passed, {Summary.EventFailed} failed, {Summary.EventSkipped} skipped.");
         builder.AppendLine();
         builder.AppendLine("Interactability evidence is an approximation from entity create flags/checklist data and Creature2 activation fields received or loaded by the bot.");
         builder.AppendLine();
@@ -107,6 +113,13 @@ internal sealed class RunReport
                 : "";
             builder.AppendLine($"| {mission.MissionId} | {Escape(mission.Path)} | {Escape(mission.Name)} | {Escape(mission.Type)} | {mission.Result} | {Escape(mission.FailedAt ?? "")} | {Escape(mission.Detail ?? "")} | {mission.ElapsedMs} ms | {Escape(foughtBack)} | {mission.Cheats.Count} |");
         }
+        builder.AppendLine();
+        builder.AppendLine("## Public events");
+        builder.AppendLine();
+        builder.AppendLine("| event | name | started | objectives | result | detail | elapsed |");
+        builder.AppendLine("|---:|---|---|---|---|---|---:|");
+        foreach (PublicEventRunReport publicEvent in Events)
+            builder.AppendLine($"| {publicEvent.EventId} | {Escape(publicEvent.Name)} | {publicEvent.Started.ToString().ToLowerInvariant()} | {Escape(string.Join(", ", publicEvent.Objectives.Select(pair => $"{pair.Key}:{pair.Value}")))} | {publicEvent.Result} | {Escape(publicEvent.Detail ?? "")} | {publicEvent.ElapsedMs} ms |");
         return builder.ToString();
     }
 
@@ -126,11 +139,29 @@ internal sealed class RunSummary
     public int MissionFailed { get; init; }
     public int MissionSkipped { get; init; }
     public int MissionUnsupported { get; init; }
+    public int EventTotal { get; init; }
+    public int EventPassed { get; init; }
+    public int EventFailed { get; init; }
+    public int EventSkipped { get; init; }
     public IReadOnlyList<string> UnsupportedTypes { get; init; } = [];
     public DateTimeOffset StartedAt { get; init; }
     public DateTimeOffset FinishedAt { get; init; }
     public string Character { get; init; } = "";
     public string Path { get; init; } = "soldier";
+}
+
+internal sealed class PublicEventRunReport
+{
+    [JsonPropertyName("id")]
+    public uint EventId { get; init; }
+    public string Name { get; init; } = "";
+    public bool Started { get; set; }
+    public Dictionary<uint, string> Objectives { get; } = [];
+    public string Result { get; set; } = "FAIL";
+    public string? Detail { get; set; }
+    public DateTimeOffset StartTimestamp { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset EndTimestamp { get; set; }
+    public long ElapsedMs => EndTimestamp == default ? 0L : Math.Max(0L, (long)(EndTimestamp - StartTimestamp).TotalMilliseconds);
 }
 
 internal sealed class PathMissionRunReport

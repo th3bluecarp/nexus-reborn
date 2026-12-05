@@ -41,6 +41,12 @@ namespace NexusForever.Game.Entity
 {
     public abstract class UnitEntity : WorldEntity, IUnitEntity
     {
+        private Action<IPlayer> killCreditCallback;
+
+        public void SetKillCreditCallback(Action<IPlayer> callback)
+        {
+            killCreditCallback = callback;
+        }
         private static readonly NLog.ILogger combatLog = NLog.LogManager.GetLogger("Combat");
         private static readonly NLog.ILogger log = NLog.LogManager.GetCurrentClassLogger();
 
@@ -1087,6 +1093,12 @@ namespace NexusForever.Game.Entity
             // reward public event kill stat to player that landed the killing blow
             if (killer is IPlayer killerPlayer)
                 Map.PublicEventManager.UpdateStat(killerPlayer, PublicEventStat.Kills, 1);
+
+            IPlayer directCreditPlayer = killer as IPlayer;
+            if (directCreditPlayer == null && killer?.SummonerGuid is uint killingSummoner)
+                directCreditPlayer = GetVisible<IUnitEntity>(killingSummoner) as IPlayer;
+            if (directCreditPlayer != null)
+                killCreditCallback?.Invoke(directCreditPlayer);
 
             var rewarded = new HashSet<IPlayer>();
             // the killing blow always counts: a target that never fought back (training dummies, passive creatures) has no

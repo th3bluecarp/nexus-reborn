@@ -5,6 +5,7 @@ using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Prerequisite;
 using NexusForever.Game.Static.Quest;
 using NexusForever.Game.Static.Reputation;
+using NexusForever.Game.Static.PublicEvent;
 using NexusForever.Game.Static.Spell;
 using NexusForever.GameTable;
 using NexusForever.GameTable.Model;
@@ -30,6 +31,13 @@ internal sealed record QuestDefinition(
     IReadOnlyList<QuestObjectiveDefinition> Objectives,
     IReadOnlyList<uint> GiverCreatureIds,
     IReadOnlyList<uint> ReceiverCreatureIds);
+
+internal sealed record PublicEventDefinition(
+    uint Id,
+    string Name,
+    PublicEventEntry Entry,
+    WorldLocation2Entry Location,
+    IReadOnlyList<PublicEventObjectiveEntry> Objectives);
 
 internal sealed record PrerequisiteBranchChoice(
     ushort QuestId,
@@ -174,6 +182,8 @@ internal sealed class BotGameData
     private readonly GameTable<CharacterCreationEntry> characterCreations;
     private readonly GameTable<WorldLocation2Entry> worldLocations;
     private readonly GameTable<TargetGroupEntry> targetGroups;
+    private readonly GameTable<PublicEventEntry> publicEvents;
+    private readonly GameTable<PublicEventObjectiveEntry> publicEventObjectives;
     private readonly GameTable<PathMissionEntry> pathMissions;
     private readonly GameTable<PathEpisodeEntry> pathEpisodes;
     private readonly GameTable<PathSoldierEventEntry> pathSoldierEvents;
@@ -257,6 +267,8 @@ internal sealed class BotGameData
         characterCreations = Load<CharacterCreationEntry>(tablePath, "CharacterCreation.tbl");
         worldLocations = Load<WorldLocation2Entry>(tablePath, "WorldLocation2.tbl");
         targetGroups = Load<TargetGroupEntry>(tablePath, "TargetGroup.tbl");
+        publicEvents = Load<PublicEventEntry>(tablePath, "PublicEvent.tbl");
+        publicEventObjectives = Load<PublicEventObjectiveEntry>(tablePath, "PublicEventObjective.tbl");
         pathMissions = Load<PathMissionEntry>(tablePath, "PathMission.tbl");
         pathEpisodes = Load<PathEpisodeEntry>(tablePath, "PathEpisode.tbl");
         pathSoldierEvents = Load<PathSoldierEventEntry>(tablePath, "PathSoldierEvent.tbl");
@@ -961,6 +973,31 @@ internal sealed class BotGameData
                     frontier.Enqueue(child.Id);
         zoneFamilies[zoneId] = family;
         return family;
+    }
+
+    public IReadOnlyList<PublicEventDefinition> GetOpenWorldPublicEvents(uint zoneId, uint playerLevel)
+    {
+        IReadOnlySet<uint> family = ZoneFamily(zoneId);
+        return publicEvents.Entries
+            .Where(entry => entry.PublicEventTypeEnum == PublicEventType.WorldEvent
+                && entry.PublicEventIdParent == 0u
+                && family.Contains(entry.WorldZoneId)
+                && entry.MinPlayerLevel <= playerLevel
+                && entry.WorldLocation2Id != 0u)
+            .Select(entry => (Entry: entry, Location: worldLocations.GetEntry(entry.WorldLocation2Id)))
+            .Where(value => value.Location is not null)
+            .Select(value => new PublicEventDefinition(
+                value.Entry.Id,
+                english.GetEntry(value.Entry.LocalizedTextIdName) ?? $"Public event {value.Entry.Id}",
+                value.Entry,
+                value.Location!,
+                publicEventObjectives.Entries
+                    .Where(objective => objective.PublicEventId == value.Entry.Id)
+                    .OrderBy(objective => objective.DisplayOrder)
+                    .ThenBy(objective => objective.Id)
+                    .ToArray()))
+            .OrderBy(value => value.Id)
+            .ToArray();
     }
 
     /// <summary>

@@ -652,6 +652,68 @@ namespace NexusForever.Database.World.Migrations
                     b.ToTable("map_entrance", (string)null);
                 });
 
+            modelBuilder.Entity("NexusForever.Database.World.Model.PublicEventObjectiveUnitModel", b =>
+                {
+                    b.Property<uint>("ObjectiveId")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("objectiveId");
+
+                    b.Property<uint>("CreatureId")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("creatureId");
+
+                    b.Property<uint>("Count")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("count");
+
+                    b.Property<uint>("RespawnSeconds")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("respawnSeconds");
+
+                    b.Property<float>("X")
+                        .HasColumnType("float")
+                        .HasColumnName("x");
+
+                    b.Property<float>("Y")
+                        .HasColumnType("float")
+                        .HasColumnName("y");
+
+                    b.Property<float>("Z")
+                        .HasColumnType("float")
+                        .HasColumnName("z");
+
+                    b.HasKey("ObjectiveId", "CreatureId", "X", "Y", "Z")
+                        .HasName("PRIMARY");
+
+                    b.ToTable("public_event_objective_unit", (string)null);
+                });
+
+            modelBuilder.Entity("NexusForever.Database.World.Model.PublicEventStageModel", b =>
+                {
+                    b.Property<uint>("EventId")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("eventId");
+
+                    b.Property<uint>("Stage")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("stage");
+
+                    b.Property<uint>("ObjectiveId")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("objectiveId");
+
+                    b.Property<uint?>("TargetCount")
+                        .HasColumnType("int(10) unsigned")
+                        .HasColumnName("targetCount");
+
+                    b.HasKey("EventId", "Stage", "ObjectiveId")
+                        .HasName("PRIMARY");
+
+                    b.HasIndex("ObjectiveId");
+
+                    b.ToTable("public_event_stage", (string)null);
+                });
+
             modelBuilder.Entity("NexusForever.Database.World.Model.StoreCategoryModel", b =>
                 {
                     b.Property<uint>("Id")
@@ -992,6 +1054,17 @@ namespace NexusForever.Database.World.Migrations
                     b.Navigation("Entity");
                 });
 
+            modelBuilder.Entity("NexusForever.Database.World.Model.EntityLootModel", b =>
+                {
+                    b.HasOne("NexusForever.Database.World.Model.LootGroupModel", "LootGroup")
+                        .WithMany()
+                        .HasForeignKey("LootGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LootGroup");
+                });
+
             modelBuilder.Entity("NexusForever.Database.World.Model.EntityPropertyModel", b =>
                 {
                     b.HasOne("NexusForever.Database.World.Model.EntityModel", "Entity")
@@ -1014,17 +1087,6 @@ namespace NexusForever.Database.World.Migrations
                         .HasConstraintName("FK__entity_script_id__entity_id");
 
                     b.Navigation("Entity");
-                });
-
-            modelBuilder.Entity("NexusForever.Database.World.Model.EntityLootModel", b =>
-                {
-                    b.HasOne("NexusForever.Database.World.Model.LootGroupModel", "LootGroup")
-                        .WithMany()
-                        .HasForeignKey("LootGroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("LootGroup");
                 });
 
             modelBuilder.Entity("NexusForever.Database.World.Model.EntitySplineModel", b =>

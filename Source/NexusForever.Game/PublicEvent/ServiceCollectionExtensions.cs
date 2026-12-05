@@ -9,6 +9,8 @@ namespace NexusForever.Game.PublicEvent
         public static void AddGameEvent(this IServiceCollection sc)
         {
             sc.AddSingleton<IPublicEventTemplateManager, PublicEventTemplateManager>();
+            sc.AddSingleton<OpenWorldEventDataManager>();
+            sc.AddTransient<OpenWorldEventRunner>();
             sc.AddTransientFactory<IPublicEventTemplate, PublicEventTemplate>();
 
             sc.AddTransient<IPublicEventFactory, PublicEventFactory>();

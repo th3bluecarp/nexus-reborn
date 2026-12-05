@@ -34,11 +34,39 @@ internal sealed record ItemDropSources(
         => string.Join(',', CreatureIds.OrderByDescending(RateOf).Select(id => $"{id}@{RateOf(id):0.#}%"));
 }
 
+internal sealed record PublicEventRunnerRow(uint EventId, uint Stage, uint ObjectiveId, uint? TargetCount, uint? CreatureId);
+
 internal static class BotDatabase
 {
     private const string AuthDatabase = "nexus_forever_auth";
     private const string CharacterDatabase = "nexus_forever_character";
     private const string WorldDatabase = "nexus_forever_world";
+
+    public static async Task<IReadOnlyList<PublicEventRunnerRow>> LoadPublicEventRunnerRowsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new MySqlConnection(ForDatabase(connectionString, WorldDatabase));
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT s.eventId, s.stage, s.objectiveId, s.targetCount, u.creatureId
+            FROM public_event_stage s
+            LEFT JOIN public_event_objective_unit u ON u.objectiveId = s.objectiveId
+            ORDER BY s.eventId, s.stage, s.objectiveId, u.creatureId
+            """;
+        var rows = new List<PublicEventRunnerRow>();
+        await using MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            rows.Add(new PublicEventRunnerRow(
+                reader.GetFieldValue<uint>(0),
+                reader.GetFieldValue<uint>(1),
+                reader.GetFieldValue<uint>(2),
+                reader.IsDBNull(3) ? null : reader.GetFieldValue<uint>(3),
+                reader.IsDBNull(4) ? null : reader.GetFieldValue<uint>(4)));
+        return rows;
+    }
 
     public static async Task<uint> PrepAsync(PrepOptions options, CancellationToken cancellationToken)
     {

@@ -2,6 +2,15 @@
 
 Newest first. "Live" means running on our test server.
 
+## 2026-12-04, Batch 17 open-world public events first slice
+
+Built only; not deployed, data-completed or run against a game server. The full solution and focused runner checks pass, and the world migration applied to an isolated throwaway MySQL instance. Remaining creature positions/spawn counts/respawn intervals require the read-only Part A pull on the PC.
+
+- **Scriptless open-world events can use data-driven stages and event units.** `OpenWorldEventRunner` activates ordered objectives, spawns configured runtime creatures, applies their kills to the killer's event team, respawns while the objective remains active, removes units at stage/event end, and starts timed bonus objectives. Owned scripts still win; `Realm:OpenWorldEventRunner=false` or no stage rows retains old behavior.
+- **The first data skeleton covers events 245 and 49 without presenting guesses as facts.** The configured stage order is marked invented in SEMANTICS; table target counts and client-supported creature ids are present; unknown positions, spawn counts and respawn intervals remain explicit `TODO Part A` comments instead of executable rows.
+- **The test bot understands public-event lifecycle packets.** It logs start/objective update/objective status/end packets. Zone runs accept `--events 1`, visit all startable level-appropriate events after quests, work visible kill/activation objectives for at most eight minutes each, and include per-event evidence in JSON/Markdown reports.
+- **A read-only Part A extractor is included.** It uses the current game-table reader and a read-only world-database session to write the exact requested client rows and nearby/sub-zone spawn evidence as JSON.
+
 ## 2026-12-03, party bots round 3
 
 Server and bot correction after the round-2 build's three-process run; not yet rerun against the game server.

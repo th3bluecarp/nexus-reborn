@@ -158,6 +158,7 @@ namespace NexusForever.Game.PublicEvent
         {
             return objectives.Values
                 .Where(o => o.Entry.PublicEventObjectiveCategoryEnum == PublicEventObjectiveCategory.Main)
+                .Where(o => PublicEvent.IsObjectiveRequired(o.Entry.Id))
                 .All(o => o.Status == PublicEventStatus.Succeeded);
         }
 

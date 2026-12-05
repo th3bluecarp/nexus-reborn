@@ -29,6 +29,8 @@ namespace NexusForever.Database.World
         public DbSet<LootGroupModel> LootGroup { get; set; }
         public DbSet<LootItemModel> LootItem { get; set; }
         public DbSet<MapEntranceModel> MapEntrance { get; set; }
+        public DbSet<PublicEventObjectiveUnitModel> PublicEventObjectiveUnit { get; set; }
+        public DbSet<PublicEventStageModel> PublicEventStage { get; set; }
         public DbSet<StoreCategoryModel> StoreCategory { get; set; }
         public DbSet<StoreOfferGroupModel> StoreOfferGroup { get; set; }
         public DbSet<StoreOfferGroupCategoryModel> StoreOfferGroupCategory { get; set; }
@@ -1016,6 +1018,73 @@ namespace NexusForever.Database.World
                     .HasColumnName("note")
                     .HasColumnType("varchar(50)")
                     .HasDefaultValue("");
+            });
+
+            modelBuilder.Entity<PublicEventStageModel>(entity =>
+            {
+                entity.ToTable("public_event_stage");
+
+                entity.HasKey(e => new { e.EventId, e.Stage, e.ObjectiveId })
+                    .HasName("PRIMARY");
+
+                entity.HasIndex(e => e.ObjectiveId);
+
+                entity.Property(e => e.EventId)
+                    .HasColumnName("eventId")
+                    .HasColumnType("int(10) unsigned")
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.Stage)
+                    .HasColumnName("stage")
+                    .HasColumnType("int(10) unsigned")
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.ObjectiveId)
+                    .HasColumnName("objectiveId")
+                    .HasColumnType("int(10) unsigned")
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.TargetCount)
+                    .HasColumnName("targetCount")
+                    .HasColumnType("int(10) unsigned");
+            });
+
+            modelBuilder.Entity<PublicEventObjectiveUnitModel>(entity =>
+            {
+                entity.ToTable("public_event_objective_unit");
+
+                entity.HasKey(e => new { e.ObjectiveId, e.CreatureId, e.X, e.Y, e.Z })
+                    .HasName("PRIMARY");
+
+                entity.Property(e => e.ObjectiveId)
+                    .HasColumnName("objectiveId")
+                    .HasColumnType("int(10) unsigned")
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.CreatureId)
+                    .HasColumnName("creatureId")
+                    .HasColumnType("int(10) unsigned")
+                    .ValueGeneratedNever();
+
+                entity.Property(e => e.X)
+                    .HasColumnName("x")
+                    .HasColumnType("float");
+
+                entity.Property(e => e.Y)
+                    .HasColumnName("y")
+                    .HasColumnType("float");
+
+                entity.Property(e => e.Z)
+                    .HasColumnName("z")
+                    .HasColumnType("float");
+
+                entity.Property(e => e.Count)
+                    .HasColumnName("count")
+                    .HasColumnType("int(10) unsigned");
+
+                entity.Property(e => e.RespawnSeconds)
+                    .HasColumnName("respawnSeconds")
+                    .HasColumnType("int(10) unsigned");
             });
 
             modelBuilder.Entity<VersionModel>(entity =>

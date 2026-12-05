@@ -36,6 +36,7 @@ namespace NexusForever.Game.PublicEvent
         private IPublicEventTemplate template;
 
         private IScriptCollection scriptCollection;
+        private readonly OpenWorldEventRunner openWorldRunner;
 
         private readonly Dictionary<Static.PublicEvent.PublicEventTeam, IPublicEventTeam> teams = [];
         private readonly Dictionary<ulong, IPublicEventTeam> memberTeams = [];
@@ -55,18 +56,21 @@ namespace NexusForever.Game.PublicEvent
             ILogger<PublicEvent> log,
             IScriptManager scriptManager,
             IFactory<IPublicEventTeam> teamFactory,
-            IPublicEventEntityFactory entityFactory)
+            IPublicEventEntityFactory entityFactory,
+            OpenWorldEventRunner openWorldRunner)
         {
             this.log           = log;
             this.scriptManager = scriptManager;
             this.teamFactory   = teamFactory;
             this.entityFactory = entityFactory;
+            this.openWorldRunner = openWorldRunner;
         }
 
         #endregion
 
         public void Dispose()
         {
+            openWorldRunner.Finalise();
             entityFactory.RemoveEntities();
 
             if (scriptCollection != null)
@@ -100,6 +104,8 @@ namespace NexusForever.Game.PublicEvent
 
             foreach (IPublicEventTeam publicEventTeam in teams.Values)
                 publicEventTeam.Update(lastTick);
+
+            openWorldRunner.Update(lastTick);
 
             // event scripts can keep timers (chained expeditions wait for the map and fall back on area objectives)
             scriptCollection?.Invoke<IUpdate>(s => s.Update(lastTick));
@@ -151,6 +157,8 @@ namespace NexusForever.Game.PublicEvent
             scriptCollection = scriptManager.InitialiseOwnedCollection<IPublicEvent>(this);
             scriptManager.InitialiseOwnedScripts<IPublicEvent>(scriptCollection, Id);
 
+            openWorldRunner.TryInitialise(this, scriptCollection.Any());
+
             if (template.HasLiveStats())
                 liveStatsTimer = new(TimeSpan.FromSeconds(5));
 
@@ -163,6 +171,17 @@ namespace NexusForever.Game.PublicEvent
         public IEnumerable<IPublicEventTeam> GetTeams()
         {
             return teams.Values;
+        }
+
+        public void OnObjectiveStatus(IPublicEventObjective objective)
+        {
+            InvokeScriptCollection<IPublicEventScript>(script => script.OnPublicEventObjectiveStatus(objective));
+            openWorldRunner.OnObjectiveStatus(objective);
+        }
+
+        public bool IsObjectiveRequired(uint objectiveId)
+        {
+            return !openWorldRunner.IsActive || openWorldRunner.IsObjectiveRequired(objectiveId);
         }
 
         /*public void SetBusy(bool busy)
@@ -302,6 +321,20 @@ namespace NexusForever.Game.PublicEvent
                 return;
 
             UpdateObjective(publicEventTeam, type, objectId, count);
+        }
+
+        public void UpdateObjective(IPlayer player, uint objectiveId, int count)
+        {
+            if (!memberTeams.TryGetValue(player.CharacterId, out IPublicEventTeam publicEventTeam))
+                return;
+
+            if (!template.Objectives.TryGetValue(objectiveId, out PublicEventObjectiveEntry entry)
+                || entry.PublicEventTeamId != publicEventTeam.Team)
+                return;
+
+            publicEventTeam.UpdateObjective(objectiveId, count);
+            if (publicEventTeam.IsFinialised)
+                Finish(publicEventTeam.Team);
         }
 
         /// <summary>

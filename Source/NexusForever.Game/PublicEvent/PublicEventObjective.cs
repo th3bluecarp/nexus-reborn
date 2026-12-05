@@ -97,7 +97,7 @@ namespace NexusForever.Game.PublicEvent
             else
                 BroadcastObjectiveStatusUpdate();
 
-            Team.PublicEvent.InvokeScriptCollection<IPublicEventScript>(s => s.OnPublicEventObjectiveStatus(this));
+            Team.PublicEvent.OnObjectiveStatus(this);
         }
 
         private void BroadcastObjectiveUpdate()

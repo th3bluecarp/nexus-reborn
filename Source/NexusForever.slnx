@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/Client/">
+    <Project Path="../tools/PublicEventDataPull/PublicEventDataPull.csproj" />
+    <Project Path="../tools/OpenWorldEventRunnerChecks/OpenWorldEventRunnerChecks.csproj" />
     <Project Path="NexusForever.Bot.Spline/NexusForever.Bot.Spline.csproj" />
     <Project Path="NexusForever.Bot/NexusForever.Bot.csproj" />
     <Project Path="NexusForever.ClientConnector/NexusForever.ClientConnector.csproj" />

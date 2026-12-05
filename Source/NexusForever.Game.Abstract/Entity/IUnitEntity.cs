@@ -12,6 +12,12 @@ namespace NexusForever.Game.Abstract.Entity
     /// </summary>
     public interface IUnitEntity : IWorldEntity
     {
+        /// <summary>
+        /// Set a single callback which receives the player responsible for this unit's killing blow.
+        /// Runtime public-event units use this to award their owning objective exactly once.
+        /// </summary>
+        void SetKillCreditCallback(Action<IPlayer> callback);
+
         float HitRadius { get; }
 
         /// <summary>

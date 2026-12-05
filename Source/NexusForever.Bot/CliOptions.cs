@@ -60,7 +60,8 @@ internal sealed record RunOptions(
     bool MissionsOnly = false,
     bool RelogCheck = false,
     int MissionsReserveMinutes = 0,
-    string? DumpEntityCommands = null);
+    string? DumpEntityCommands = null,
+    bool Events = false);
 
 internal enum BotFaction
 {
@@ -120,7 +121,7 @@ internal static class CliOptions
         Usage:
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
-          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
+          NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--events 0|1] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
           NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
           NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--faction exile|dominion] <connection options from run>
 
@@ -272,7 +273,7 @@ internal static class CliOptions
 
     private static RunOptions ParseRun(Dictionary<string, string> values)
     {
-        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "missions-first", "missions-only", "missions-reserve-minutes", "relog-check", "chain", "start", "max-minutes", "keep-character", "dump-entity-commands", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
+        RequireOnly(values, "quest", "only-quests", "zone", "faction", "path", "paths", "events", "missions-first", "missions-only", "missions-reserve-minutes", "relog-check", "chain", "start", "max-minutes", "keep-character", "dump-entity-commands", "sts", "auth", "world", "db", "tables", "email", "password", "token", "report", "log");
 
         bool hasQuest = values.TryGetValue("quest", out string? questValue);
         bool hasZone = values.TryGetValue("zone", out string? zoneValue);
@@ -347,6 +348,17 @@ internal static class CliOptions
             throw new ArgumentException("--paths is available only with --zone.");
         if (onlyQuestIds.Count > 0 && paths)
             throw new ArgumentException("--only-quests cannot be combined with --paths 1; it runs quests only.");
+        bool events = values.TryGetValue("events", out string? eventsValue) switch
+        {
+            false => false,
+            true when eventsValue is "1" or "true" => true,
+            true when eventsValue is "0" or "false" => false,
+            _ => throw new ArgumentException("--events must be 0 or 1.")
+        };
+        if (events && !hasZone)
+            throw new ArgumentException("--events 1 is available only with --zone.");
+        if (events && onlyQuestIds.Count > 0)
+            throw new ArgumentException("--events 1 cannot be combined with --only-quests.");
         Endpoint? sts = values.TryGetValue("sts", out string? stsValue) ? Endpoint.Parse(stsValue) : null;
         string? password = values.TryGetValue("password", out string? passwordValue) && !string.IsNullOrWhiteSpace(passwordValue)
             ? passwordValue
@@ -402,6 +414,8 @@ internal static class CliOptions
             throw new ArgumentException("--missions-only needs --paths 1.");
         if (missionsOnly && missionsFirst)
             throw new ArgumentException("--missions-only and --missions-first are alternatives.");
+        if (missionsOnly && events)
+            throw new ArgumentException("--events 1 needs the quest phase and cannot be combined with --missions-only 1.");
         int missionsReserveMinutes = 0;
         if (values.TryGetValue("missions-reserve-minutes", out string? missionsReserveValue))
         {
@@ -449,7 +463,8 @@ internal static class CliOptions
             missionsOnly,
             relogCheck,
             missionsReserveMinutes,
-            values.TryGetValue("dump-entity-commands", out string? dumpName) && !string.IsNullOrWhiteSpace(dumpName) ? dumpName.Trim() : null);
+            values.TryGetValue("dump-entity-commands", out string? dumpName) && !string.IsNullOrWhiteSpace(dumpName) ? dumpName.Trim() : null,
+            events);
     }
 
     private static Dictionary<string, string> ParsePairs(string[] args)
