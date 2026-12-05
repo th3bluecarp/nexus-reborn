@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.Extensions.Logging;
@@ -12,9 +13,11 @@ namespace NexusForever.WorldServer.PartyBots;
 
 public sealed class PartyBotManager
 {
-    private sealed record BotProcess(Process Process, string ControlFile, string Role, int Suffix)
+    private sealed record BotProcess(Process Process, string ControlFile, string LogFile, string Role, int Suffix)
     {
         public DateTimeOffset? DismissedAt { get; set; }
+        public string DismissReason { get; set; } = "unknown reason";
+        public bool ForceStopIssued { get; set; }
     }
 
     private readonly ILogger<PartyBotManager> log;
@@ -80,6 +83,8 @@ public sealed class PartyBotManager
             int suffix = NextSuffix(active);
             string stamp = $"{leader.CharacterId}-{role}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{suffix}";
             string control = Path.Combine(directory, stamp + ".control");
+            string reportPath = Path.Combine(directory, stamp + ".json");
+            string logPath = Path.Combine(directory, stamp + ".log");
             try
             {
                 if (File.Exists(control))
@@ -96,9 +101,10 @@ public sealed class PartyBotManager
                 };
                 Add(start, botPath, "companion", "--leader", leader.Name, "--role", role,
                     "--account-suffix", suffix.ToString(), "--faction", leader.Faction1.ToString().ToLowerInvariant(),
+                    "--target-level", leader.Level.ToString(CultureInfo.InvariantCulture),
                     "--auth", config.Auth, "--world", config.World, "--db", config.Database, "--tables", config.Tables,
-                    "--email", config.Email, "--report", Path.Combine(directory, stamp + ".json"),
-                    "--log", Path.Combine(directory, stamp + ".log"), "--control-file", control);
+                    "--email", config.Email, "--report", reportPath,
+                    "--log", logPath, "--control-file", control);
                 if (config.DumpLeaderEntityCommands)
                     Add(start, "--dump-entity-commands", leader.Name);
                 if (!string.IsNullOrWhiteSpace(config.Sts))
@@ -109,7 +115,7 @@ public sealed class PartyBotManager
                 Process? process = Process.Start(start);
                 if (process is null)
                     throw new InvalidOperationException("Process.Start returned no process.");
-                var bot = new BotProcess(process, control, role, suffix);
+                var bot = new BotProcess(process, control, logPath, role, suffix);
                 active.Add(bot);
                 started++;
                 log.LogInformation("Started {Role} party bot process {ProcessId} for {Leader}.", role, process.Id, leader.Name);
@@ -133,7 +139,7 @@ public sealed class PartyBotManager
         if (active.Length == 0)
             return "There are no running party bots to dismiss.";
         foreach (BotProcess bot in active)
-            RequestDismiss(bot);
+            RequestDismiss(bot, "player command");
         return $"Dismissing {active.Length} party bot(s).";
     }
 
@@ -147,13 +153,14 @@ public sealed class PartyBotManager
         {
             if (PlayerManager.Instance.GetPlayer(leaderId) is null)
                 foreach (BotProcess bot in bots)
-                    RequestDismiss(bot);
+                    RequestDismiss(bot, "leader unavailable from world server");
             foreach (BotProcess bot in bots.Where(bot => bot.DismissedAt is not null && !bot.Process.HasExited
                 && DateTimeOffset.UtcNow - bot.DismissedAt.Value > TimeSpan.FromSeconds(10)))
             {
                 try
                 {
                     bot.Process.Kill(entireProcessTree: true);
+                    bot.ForceStopIssued = true;
                     log.LogWarning("Party bot process {ProcessId} did not obey dismiss within 10 seconds and was stopped.", bot.Process.Id);
                 }
                 catch (Exception exception)
@@ -161,7 +168,9 @@ public sealed class PartyBotManager
                     log.LogWarning(exception, "Could not stop party bot process {ProcessId}.", bot.Process.Id);
                 }
             }
-            bots.RemoveAll(bot => bot.Process.HasExited);
+            foreach (BotProcess bot in bots.Where(bot => bot.ForceStopIssued && bot.Process.HasExited))
+                AppendForcedStopEnd(bot);
+            bots.RemoveAll(bot => bot.Process.HasExited && !bot.ForceStopIssued);
             if (bots.Count == 0)
                 processes.Remove(leaderId);
         }
@@ -171,7 +180,7 @@ public sealed class PartyBotManager
     {
         foreach (List<BotProcess> bots in processes.Values)
             foreach (BotProcess bot in bots)
-                RequestDismiss(bot);
+                RequestDismiss(bot, "world server shutdown");
     }
 
     private List<BotProcess> ActiveFor(ulong leaderId)
@@ -181,7 +190,9 @@ public sealed class PartyBotManager
             bots = [];
             processes[leaderId] = bots;
         }
-        bots.RemoveAll(bot => bot.Process.HasExited);
+        foreach (BotProcess bot in bots.Where(bot => bot.ForceStopIssued && bot.Process.HasExited))
+            AppendForcedStopEnd(bot);
+        bots.RemoveAll(bot => bot.Process.HasExited && !bot.ForceStopIssued);
         return bots;
     }
 
@@ -193,18 +204,34 @@ public sealed class PartyBotManager
                 return suffix;
     }
 
-    private void RequestDismiss(BotProcess bot)
+    private void RequestDismiss(BotProcess bot, string reason)
     {
         if (bot.Process.HasExited || bot.DismissedAt is not null)
             return;
         try
         {
-            File.WriteAllText(bot.ControlFile, "dismiss\n");
+            File.WriteAllText(bot.ControlFile, $"dismiss: {reason}\n");
             bot.DismissedAt = DateTimeOffset.UtcNow;
+            bot.DismissReason = reason;
+            log.LogInformation("Requested {Role} party bot process {ProcessId} stop: {Reason}.", bot.Role, bot.Process.Id, reason);
         }
         catch (Exception exception)
         {
             log.LogWarning(exception, "Could not signal party bot process {ProcessId} to dismiss.", bot.Process.Id);
+        }
+    }
+
+    private void AppendForcedStopEnd(BotProcess bot)
+    {
+        try
+        {
+            File.AppendAllText(bot.LogFile,
+                $"{DateTimeOffset.UtcNow:O} INFO END: supervisor forced termination after dismiss timeout ({bot.DismissReason}); exit-code={bot.Process.ExitCode}{Environment.NewLine}");
+            bot.ForceStopIssued = false;
+        }
+        catch (Exception exception)
+        {
+            log.LogWarning(exception, "Could not append the forced-stop reason for party bot process {ProcessId}.", bot.Process.Id);
         }
     }
 

@@ -22,7 +22,8 @@ internal sealed record CompanionOptions(
     string Leader,
     CompanionRole Role,
     int AccountSuffix,
-    string? ControlFile) : IPartyModeOptions;
+    string? ControlFile,
+    uint? TargetLevel) : IPartyModeOptions;
 
 internal sealed record LeaderStandinOptions(
     RunOptions Run,
@@ -120,7 +121,7 @@ internal static class CliOptions
           NexusForever.Bot prep --db <connection-string> --email <email> --password <password>
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
           NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
-          NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
+          NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
           NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--faction exile|dominion] <connection options from run>
 
         Party character names must contain two words (for example, "Party Lead"); character creation refuses a one-word name.
@@ -169,10 +170,17 @@ internal static class CliOptions
         };
         if (!int.TryParse(values.GetValueOrDefault("account-suffix", "1"), out int suffix) || suffix < 0)
             throw new ArgumentException("--account-suffix must be zero or a positive integer.");
+        uint? targetLevel = null;
+        if (values.TryGetValue("target-level", out string? targetLevelValue))
+        {
+            if (!uint.TryParse(targetLevelValue, out uint parsedLevel) || parsedLevel is < 1 or > 50)
+                throw new ArgumentException("--target-level must be from 1 through 50.");
+            targetLevel = parsedLevel;
+        }
         string? controlFile = values.GetValueOrDefault("control-file");
-        RunOptions run = ParsePartyRun(values, 720, "leader", "role", "account-suffix", "control-file");
+        RunOptions run = ParsePartyRun(values, 720, "leader", "role", "account-suffix", "control-file", "target-level");
         run = run with { Email = ApplyAccountSuffix(run.Email, suffix) };
-        return new CompanionOptions(run, leader, role, suffix, string.IsNullOrWhiteSpace(controlFile) ? null : controlFile);
+        return new CompanionOptions(run, leader, role, suffix, string.IsNullOrWhiteSpace(controlFile) ? null : controlFile, targetLevel);
     }
 
     private static LeaderStandinOptions ParseLeaderStandin(Dictionary<string, string> values)

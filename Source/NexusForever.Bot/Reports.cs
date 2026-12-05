@@ -229,8 +229,10 @@ internal sealed class BotSkipException(string message) : Exception(message);
 /// </summary>
 internal sealed class BotLog : IAsyncDisposable
 {
+    private sealed record FileEntry(string? Line, TaskCompletionSource<bool>? Completion = null);
+
     private readonly StreamWriter writer;
-    private readonly System.Collections.Concurrent.BlockingCollection<string> fileQueue = new(200000);
+    private readonly System.Collections.Concurrent.BlockingCollection<FileEntry> fileQueue = new(200000);
     private readonly System.Collections.Concurrent.BlockingCollection<string> consoleQueue = new(2000);
     private readonly Thread fileThread;
     private readonly Thread consoleThread;
@@ -247,10 +249,17 @@ internal sealed class BotLog : IAsyncDisposable
         };
         fileThread = new Thread(() =>
         {
-            foreach (string line in fileQueue.GetConsumingEnumerable())
+            foreach (FileEntry entry in fileQueue.GetConsumingEnumerable())
             {
-                try { writer.WriteLine(line); }
+                try
+                {
+                    if (entry.Line is not null)
+                        writer.WriteLine(entry.Line);
+                    if (entry.Completion is not null)
+                        writer.Flush();
+                }
                 catch { }
+                finally { entry.Completion?.TrySetResult(true); }
             }
             try { writer.Flush(); }
             catch { }
@@ -276,7 +285,7 @@ internal sealed class BotLog : IAsyncDisposable
             return;
         try
         {
-            if (!fileQueue.TryAdd(line, 2000))
+            if (!fileQueue.TryAdd(new FileEntry(line), 2000))
                 Interlocked.Increment(ref droppedLines);
         }
         catch (InvalidOperationException)
@@ -301,6 +310,23 @@ internal sealed class BotLog : IAsyncDisposable
     {
         string suffix = layer is null ? "" : $" {layer}";
         Enqueue($"{DateTimeOffset.UtcNow:O} {direction} opcode=0x{opcode:X4} size={size}{suffix}");
+    }
+
+    /// <summary>Wait until every file line queued before this call has been written and flushed.</summary>
+    public bool Flush(TimeSpan timeout)
+    {
+        if (fileQueue.IsAddingCompleted)
+            return false;
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            return fileQueue.TryAdd(new FileEntry(null, completion), 2000)
+                && completion.Task.Wait(timeout);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     public ValueTask DisposeAsync()

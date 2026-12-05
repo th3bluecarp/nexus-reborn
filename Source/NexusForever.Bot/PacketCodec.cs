@@ -6,6 +6,7 @@ using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Entity.Movement.Command;
 using NexusForever.Game.Static.Entity.Movement.Command.Mode;
 using NexusForever.Game.Static.Entity.Movement.Command.State;
+using NexusForever.Game.Static.Group;
 using NexusForever.Game.Static.Loot;
 using NexusForever.Game.Static.PlayerPath;
 using NexusForever.Game.Static.Quest;
@@ -77,6 +78,7 @@ internal sealed record PartyMemberStat(PartyIdentity Identity, byte Level, float
 internal sealed record PartyChat(ChatChannelType Channel, PartyIdentity From, string FromName, string Text);
 internal sealed record PartyInvite(ulong GroupId, IReadOnlyList<string> MemberNames);
 internal sealed record PartyMemberFlags(PartyIdentity Identity, uint Flags);
+internal sealed record PartyGroupLeave(ulong GroupId, RemoveReason Reason);
 internal sealed record PartyKnownSpell(uint Spell4BaseId, byte Tier, byte SpecIndex, bool Active = true);
 internal sealed record LootNotification(uint OwnerUnitId, IReadOnlyList<LootItemInfo> Items);
 internal sealed record LootGrant(uint OwnerUnitId, uint LooterUnitId, LootItemInfo Item);
@@ -857,6 +859,9 @@ internal static class PacketCodec
         _ = reader.ReadUInt();
         return ReadPartyIdentity(reader);
     });
+
+    public static PartyGroupLeave ParseGroupLeave(byte[] body) => Read(body, reader =>
+        new PartyGroupLeave(reader.ReadULong(), reader.ReadEnum<RemoveReason>(4)));
 
     public static PartyGroupMember ParseGroupMemberAdd(byte[] body) => Read(body, reader =>
     {

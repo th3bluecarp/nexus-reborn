@@ -1,0 +1,108 @@
+{
+  "questId": 0,
+  "title": "Companion Healer for Square Gravy",
+  "path": "soldier",
+  "characterName": "Bot 6601",
+  "startTimestamp": "2026-12-05T06:13:12.8614195+00:00",
+  "endTimestamp": "2026-12-05T06:13:48.3737542+00:00",
+  "steps": [
+    {
+      "name": "load party data",
+      "ok": true,
+      "elapsedMs": 7012,
+      "detail": "game tables loaded; quests and world database were not touched"
+    },
+    {
+      "name": "prepare party account",
+      "ok": true,
+      "elapsedMs": 1504,
+      "detail": "party account 7 prepared"
+    },
+    {
+      "name": "sts connect",
+      "ok": true,
+      "elapsedMs": 69,
+      "detail": "status=sent; connected and sent /Sts/Connect (the server handler has no response)"
+    },
+    {
+      "name": "sts login start",
+      "ok": true,
+      "elapsedMs": 133,
+      "detail": "STS/1.0 200  OK"
+    },
+    {
+      "name": "sts key data",
+      "ok": true,
+      "elapsedMs": 41,
+      "detail": "STS/1.0 200  OK"
+    },
+    {
+      "name": "sts login finish",
+      "ok": true,
+      "elapsedMs": 28,
+      "detail": "STS/1.0 200  OK"
+    },
+    {
+      "name": "sts game token",
+      "ok": true,
+      "elapsedMs": 138,
+      "detail": "STS/1.0 200  OK"
+    },
+    {
+      "name": "authenticate",
+      "ok": true,
+      "elapsedMs": 310,
+      "detail": "account 7; realm Nexus Reborn; advertised port 24000"
+    },
+    {
+      "name": "connect world",
+      "ok": true,
+      "elapsedMs": 158,
+      "detail": "connected to 127.0.0.1:24000; character list received"
+    },
+    {
+      "name": "create character",
+      "ok": true,
+      "elapsedMs": 75,
+      "detail": "Bot 6601; character 334; path Soldier; creation 470 (PreTutorial); world 3460"
+    },
+    {
+      "name": "enter world",
+      "ok": true,
+      "elapsedMs": 607,
+      "detail": "world 3460; player guid 224; player entity ready"
+    },
+    {
+      "name": "delete character",
+      "ok": true,
+      "elapsedMs": 83,
+      "detail": "character 334 deleted"
+    }
+  ],
+  "cheats": [
+    "!character level 7",
+    "!tele coordinates 4530.31 -742.605 -5508.78 426"
+  ],
+  "objectives": [],
+  "quests": [],
+  "missions": [],
+  "summary": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0,
+    "unfinished": 0,
+    "missionTotal": 0,
+    "missionPassed": 0,
+    "missionFailed": 0,
+    "missionSkipped": 0,
+    "missionUnsupported": 0,
+    "unsupportedTypes": [],
+    "startedAt": "2026-12-05T06:13:12.8614195+00:00",
+    "finishedAt": "2026-12-05T06:13:48.3737542+00:00",
+    "character": "Bot 6601",
+    "path": "soldier"
+  },
+  "result": "PASS",
+  "failure": null
+}

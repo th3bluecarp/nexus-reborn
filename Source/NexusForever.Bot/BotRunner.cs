@@ -262,6 +262,8 @@ internal sealed partial class BotRunner
                 {
                     report.Result = "FAIL";
                     report.Failure = message;
+                    log.Info($"END: failure: {message}; exit-code=3");
+                    log.Flush(TimeSpan.FromSeconds(2));
                     report.WriteAsync(options.Report).Wait(TimeSpan.FromSeconds(15));
                 }
                 catch { }

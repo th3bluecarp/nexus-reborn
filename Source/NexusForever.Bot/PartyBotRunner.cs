@@ -15,6 +15,8 @@ internal sealed partial class BotRunner
     private const float PartyFollowDistance = 4f;
     private const float PartyCatchUpDistance = 80f;
     private const float PartyLeashDistance = 40f;
+    private static readonly TimeSpan PartyMovementInterval = TimeSpan.FromMilliseconds(125);
+    private static readonly TimeSpan PartyPacketPollInterval = TimeSpan.FromMilliseconds(50);
     private readonly Dictionary<ulong, PartyGroupMember> partyMembers = [];
     private readonly Dictionary<ulong, PartyPosition> partyPositions = [];
     private readonly Dictionary<ulong, DateTimeOffset> partyPositionReceivedAt = [];
@@ -23,6 +25,7 @@ internal sealed partial class BotRunner
     private readonly Queue<uint> partyEngagements = [];
     private readonly HashSet<uint> partyQueuedEngagements = [];
     private readonly HashSet<uint> partyKnownSpellBases = [];
+    private readonly HashSet<ulong> partyExpectedGroupLeaves = [];
     private ulong partyGroupId;
     private PartyIdentity? partyLeaderIdentity;
     private bool partyLeaderDisconnected;
@@ -47,8 +50,11 @@ internal sealed partial class BotRunner
     private bool partyMovementActive;
     private Vector3 partyMovementRotation;
     private DateTimeOffset lastPartyMovementTick = DateTimeOffset.MinValue;
+    private float lastPartyMovementSeconds = 0.125f;
+    private DateTimeOffset nextPartyCombatMovement = DateTimeOffset.MinValue;
     private DateTimeOffset nextPartyMovementLog = DateTimeOffset.MinValue;
     private string partyState = "starting";
+    private string partyTerminationReason = "run completed";
 
     private async Task<int> RunPartyModeAsync(IPartyModeOptions mode)
     {
@@ -56,6 +62,7 @@ internal sealed partial class BotRunner
         wholeRunToken = wholeRun.Token;
         bool setupComplete = false;
         int exitCode = 2;
+        string endReason = "run did not start";
         try
         {
             await TimedStep.RunAsync(report, "load party data", DefaultStepTimeout, wholeRun.Token, LoadPartyDataAsync);
@@ -90,6 +97,7 @@ internal sealed partial class BotRunner
             report.Result = "PASS";
             report.Failure = null;
             exitCode = 0;
+            endReason = partyMode is CompanionOptions ? partyTerminationReason : "run completed";
         }
         catch (Exception exception)
         {
@@ -100,16 +108,25 @@ internal sealed partial class BotRunner
             report.Failure = failure;
             log.Info($"FAIL: {failure}");
             exitCode = setupComplete ? 1 : 2;
+            endReason = $"failure: {failure}";
         }
         finally
         {
             watchdogStop = true;
-            await StopKeepAliveAsync();
-            await LeavePartyAsync(CancellationToken.None);
-            await TryCleanupAsync(wholeRun.Token);
+            using var cleanupBudget = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await StopKeepAliveAsync(); }
+            catch (Exception exception) { log.Info($"keep-alive stop failed: {exception.Message}"); }
+            await LeavePartyAsync(cleanupBudget.Token);
+            try { await TryCleanupAsync(cleanupBudget.Token); }
+            catch (Exception exception) { log.Info($"cleanup failed: {exception.Message}"); }
             if (world is not null)
-                await world.DisposeAsync();
-            await report.WriteAsync(options.Report);
+            {
+                try { await world.DisposeAsync(); }
+                catch (Exception exception) { log.Info($"world disconnect failed: {exception.Message}"); }
+            }
+            try { await report.WriteAsync(options.Report); }
+            catch (Exception exception) { log.Info($"report write failed: {exception.Message}"); }
+            log.Info($"END: {endReason}; exit-code={exitCode}");
         }
         return exitCode;
     }
@@ -125,6 +142,12 @@ internal sealed partial class BotRunner
     private async Task RunCompanionAsync(CompanionOptions companion, CancellationToken cancellationToken)
     {
         DateTimeOffset setupDeadline = DateTimeOffset.UtcNow.AddSeconds(240);
+        if (companion.TargetLevel is uint targetLevel && targetLevel > currentLevel)
+        {
+            log.Info($"pre-join level sync: own={currentLevel}, target={targetLevel}");
+            if (!await RaiseLevelAsync(targetLevel, cancellationToken))
+                throw new BotFailureException($"pre-join level sync to {targetLevel} was not confirmed; refusing to join at level {serverLevel?.ToString() ?? "unknown"}");
+        }
         partyState = "joining";
         await JoinLeaderAsync(companion, setupDeadline, cancellationToken);
         partyState = "arriving";
@@ -137,9 +160,10 @@ internal sealed partial class BotRunner
         DateTimeOffset nextHeartbeat = DateTimeOffset.MinValue;
         while (!partyDismissed && !partyLeaderDisconnected)
         {
-            if (ControlDismissed(companion.ControlFile))
+            if (ControlDismissReason(companion.ControlFile) is string controlReason)
             {
                 partyDismissed = true;
+                partyTerminationReason = $"supervisor request ({controlReason})";
                 break;
             }
             if (botDied)
@@ -166,7 +190,7 @@ internal sealed partial class BotRunner
                 if (!partyHolding && DateTimeOffset.UtcNow >= nextFollow)
                 {
                     await FollowLeaderAsync(cancellationToken);
-                    nextFollow = DateTimeOffset.UtcNow.AddMilliseconds(250);
+                    nextFollow = DateTimeOffset.UtcNow + PartyMovementInterval;
                 }
                 if (partyEngagedTarget is not null)
                 {
@@ -178,11 +202,15 @@ internal sealed partial class BotRunner
                     log.Info($"heartbeat: state={partyState}, distance={FormatLeaderDistance()}, group-size={partyMembers.Count}, health={currentHealth?.ToString() ?? "?"}/{currentMaxHealth?.ToString() ?? "?"}");
                     nextHeartbeat = DateTimeOffset.UtcNow.AddSeconds(15);
                 }
-                await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(200), cancellationToken);
+                await TryReadWorldPacketAsync(PartyPacketPollInterval, cancellationToken);
             }
         }
 
-        log.Info(partyLeaderDisconnected ? "dismissed: leader logged out" : "dismissed");
+        if (partyLeaderDisconnected)
+            partyTerminationReason = "leader logged out";
+        else if (partyTerminationReason == "run completed")
+            partyTerminationReason = "removed from group or dismissed by leader";
+        log.Info($"companion stopping: {partyTerminationReason}");
     }
 
     private async Task JoinLeaderAsync(CompanionOptions companion, DateTimeOffset deadline, CancellationToken cancellationToken)
@@ -194,8 +222,10 @@ internal sealed partial class BotRunner
             if (partyGroupId != 0 && partyMembers.Values.All(member => member.Identity.CharacterId == characterId)
                 && DateTimeOffset.UtcNow - lastJoinRequest >= TimeSpan.FromSeconds(10))
             {
+                ulong soloGroupId = partyGroupId;
+                partyExpectedGroupLeaves.Add(soloGroupId);
                 await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupLeave,
-                    PacketCodec.ClientGroupLeave(partyGroupId), cancellationToken);
+                    PacketCodec.ClientGroupLeave(soloGroupId), cancellationToken);
                 partyGroupId = 0;
                 partyMembers.Clear();
                 partyPositions.Clear();
@@ -536,11 +566,12 @@ internal sealed partial class BotRunner
     private float MovementStep(float speed)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        float seconds = lastPartyMovementTick == DateTimeOffset.MinValue
-            ? 0.25f
-            : Math.Clamp((float)(now - lastPartyMovementTick).TotalSeconds, 0.05f, 0.5f);
+        float elapsedSeconds = lastPartyMovementTick == DateTimeOffset.MinValue
+            ? (float)PartyMovementInterval.TotalSeconds
+            : Math.Max((float)(now - lastPartyMovementTick).TotalSeconds, 0.025f);
         lastPartyMovementTick = now;
-        return speed * seconds;
+        lastPartyMovementSeconds = elapsedSeconds;
+        return speed * Math.Min(elapsedSeconds, 0.25f);
     }
 
     private async Task SendPartyMovementAsync(Vector3 next, float speed, float leaderDistance, CancellationToken cancellationToken)
@@ -550,15 +581,17 @@ internal sealed partial class BotRunner
         if (length <= 0.001f)
             return;
         Vector3 direction = delta / length;
+        float actualSpeed = length / lastPartyMovementSeconds;
         partyMovementRotation = RotationFor(direction);
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
-            PacketCodec.ClientPlayerMovement(next, direction * speed, direction, partyMovementRotation, StateFlags.Move), cancellationToken);
+            PacketCodec.ClientPlayerMovement(next, direction * actualSpeed, direction, partyMovementRotation,
+                StateFlags.Velocity | StateFlags.Move | StateFlags.Unknown100), cancellationToken);
         lastPosition = next;
         partyMovementActive = true;
         if (DateTimeOffset.UtcNow >= nextPartyMovementLog)
         {
             log.Debug(FormattableString.Invariant(
-                $"party move: own=({next.X:0.00},{next.Y:0.00},{next.Z:0.00}) speed={speed:0.0} heading={partyMovementRotation.X:0.000} trail={leaderTrail.Count} leader-distance={leaderDistance:0.0}"));
+                $"party move: own=({next.X:0.00},{next.Y:0.00},{next.Z:0.00}) speed={actualSpeed:0.0} heading={partyMovementRotation.X:0.000} trail={leaderTrail.Count} leader-distance={leaderDistance:0.0}"));
             nextPartyMovementLog = DateTimeOffset.UtcNow.AddSeconds(1);
         }
     }
@@ -572,6 +605,7 @@ internal sealed partial class BotRunner
             PacketCodec.ClientPlayerMovement(lastPosition, Vector3.Zero, Vector3.Zero, partyMovementRotation, StateFlags.None), cancellationToken);
         partyMovementActive = false;
         lastPartyMovementTick = DateTimeOffset.MinValue;
+        lastPartyMovementSeconds = (float)PartyMovementInterval.TotalSeconds;
     }
 
     private static Vector3 RotationFor(Vector3 direction)
@@ -638,6 +672,7 @@ internal sealed partial class BotRunner
             && FindWeakestInjuredMember() is (ulong characterId, uint unitGuid)
             && PartySlots(role, healing: true).Length > 0)
         {
+            await StopPartyMovementAsync(cancellationToken);
             await CastPartySlotAsync(role, unitGuid, characterId, healing: true, cancellationToken);
             return;
         }
@@ -646,7 +681,23 @@ internal sealed partial class BotRunner
         if (target?.Position is not Vector3 targetPosition || !WithinLeaderLeash(target))
             return;
         if (role == CompanionRole.Healer)
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if (now < nextPartyCombatMovement)
+            {
+                TimeSpan untilMovement = nextPartyCombatMovement - now;
+                await TryReadWorldPacketAsync(untilMovement < PartyPacketPollInterval ? untilMovement : PartyPacketPollInterval, cancellationToken);
+                return;
+            }
             await FollowLeaderAsync(cancellationToken);
+            nextPartyCombatMovement = DateTimeOffset.UtcNow + PartyMovementInterval;
+            // Keep emitting the follow run before a facing/cast command deliberately stops it.
+            if (partyMovementActive)
+            {
+                await TryReadWorldPacketAsync(PartyPacketPollInterval, cancellationToken);
+                return;
+            }
+        }
         else
         {
             float desired = role == CompanionRole.Tank ? 2f : 3f;
@@ -659,13 +710,20 @@ internal sealed partial class BotRunner
             float distanceToPosition = Vector3.Distance(lastPosition, combatPosition);
             if (distanceToPosition > 0.3f)
             {
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                if (now < nextPartyCombatMovement)
+                {
+                    TimeSpan untilMovement = nextPartyCombatMovement - now;
+                    await TryReadWorldPacketAsync(untilMovement < PartyPacketPollInterval ? untilMovement : PartyPacketPollInterval, cancellationToken);
+                    return;
+                }
                 float speed = distanceToPosition > 15f ? 12f : 8f;
                 if (distanceToPosition < 1f)
                     speed = 3f;
                 Vector3 next = AdvanceStraight(lastPosition, combatPosition, MovementStep(speed));
                 // Both endpoints are reported ground heights; interpolation prevents a melee approach from snapping vertically.
                 await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken);
-                await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(200), cancellationToken);
+                nextPartyCombatMovement = DateTimeOffset.UtcNow + PartyMovementInterval;
                 return;
             }
             else
@@ -694,6 +752,7 @@ internal sealed partial class BotRunner
             PacketCodec.ClientPlayerMovement(lastPosition, Vector3.Zero, Vector3.Zero, partyMovementRotation, StateFlags.None), cancellationToken);
         partyMovementActive = false;
         lastPartyMovementTick = DateTimeOffset.MinValue;
+        lastPartyMovementSeconds = (float)PartyMovementInterval.TotalSeconds;
     }
 
     private (ulong CharacterId, uint UnitGuid)? FindWeakestInjuredMember()
@@ -980,18 +1039,26 @@ internal sealed partial class BotRunner
         return (leaderMember, nearby, details.Count == 0 ? "no companions in group" : string.Join(", ", details));
     }
 
-    private bool ControlDismissed(string? path)
+    private string? ControlDismissReason(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return false;
+            return null;
         try
         {
-            return File.Exists(path) && File.ReadAllText(path).Trim().Equals("dismiss", StringComparison.OrdinalIgnoreCase);
+            if (!File.Exists(path))
+                return null;
+            string command = File.ReadAllText(path).Trim();
+            if (command.Equals("dismiss", StringComparison.OrdinalIgnoreCase))
+                return "unspecified legacy dismiss";
+            const string prefix = "dismiss:";
+            return command.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? command[prefix.Length..].Trim() is { Length: > 0 } reason ? reason : "unspecified dismiss"
+                : null;
         }
         catch (IOException exception)
         {
             log.Info($"control file read failed: {exception.Message}");
-            return false;
+            return null;
         }
     }
 
@@ -1127,7 +1194,11 @@ internal sealed partial class BotRunner
                 {
                     PartyMemberFlags flags = PacketCodec.ParseGroupMemberFlags(packet.Body);
                     if (partyLeaderIdentity?.CharacterId == flags.Identity.CharacterId)
+                    {
                         partyLeaderDisconnected = ((GroupMemberInfoFlags)flags.Flags).HasFlag(GroupMemberInfoFlags.Disconnected);
+                        if (partyLeaderDisconnected)
+                            partyTerminationReason = "leader group status changed to disconnected";
+                    }
                     break;
                 }
                 case GameMessageOpcode.ServerGroupRemove:
@@ -1135,12 +1206,27 @@ internal sealed partial class BotRunner
                     PartyIdentity removed = PacketCodec.ParseGroupRemovedIdentity(packet.Body);
                     partyMembers.Remove(removed.CharacterId);
                     if (partyLeaderIdentity?.CharacterId == removed.CharacterId)
+                    {
                         partyDismissed = true;
+                        partyTerminationReason = "leader was removed from the group";
+                    }
                     break;
                 }
                 case GameMessageOpcode.ServerGroupLeave:
-                    partyDismissed = true;
+                {
+                    PartyGroupLeave leave = PacketCodec.ParseGroupLeave(packet.Body);
+                    if (leave.GroupId != partyGroupId && partyExpectedGroupLeaves.Remove(leave.GroupId))
+                    {
+                        log.Info($"join retry: expected solo group {leave.GroupId} leave confirmed ({leave.Reason})");
+                        break;
+                    }
+                    if (leave.GroupId == partyGroupId)
+                    {
+                        partyDismissed = true;
+                        partyTerminationReason = $"server reported active group leave ({leave.Reason})";
+                    }
                     break;
+                }
                 case GameMessageOpcode.ServerChat when partyMode is CompanionOptions chatCompanion:
                 {
                     PartyChat chat = PacketCodec.ParseServerChat(packet.Body);
@@ -1159,6 +1245,7 @@ internal sealed partial class BotRunner
                                 break;
                             case "dismiss":
                                 partyDismissed = true;
+                                partyTerminationReason = "leader sent party-chat dismiss";
                                 break;
                         }
                     }
