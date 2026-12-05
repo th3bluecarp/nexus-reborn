@@ -13,14 +13,15 @@ INSERT INTO `public_event_stage` (`eventId`, `stage`, `objectiveId`, `targetCoun
 
 DELETE FROM `public_event_objective_unit` WHERE `objectiveId` IN (978, 979, 980, 218, 60, 61);
 
--- Creature ids below come from Tower Creature2 descriptions/names: Purifier Mark I 21009,
--- Purifier Mark II 21571, Demonroot Stumpkin 22287, Rockgnasher Canimid 21809, Stalagmight 18628.
+-- Creature ids below come from Tower Creature2 descriptions/names: hostile Eldan Purifiers 18347/18425,
+-- Demonroot Stumpkin 22287, Rockgnasher Canimid 21809, Stalagmight 18628.
 -- Placements, counts and respawn intervals are invented; docs/reborn/SEMANTICS.md records the Part A evidence.
 INSERT INTO `public_event_objective_unit`
     (`objectiveId`, `creatureId`, `x`, `y`, `z`, `count`, `respawnSeconds`) VALUES
     -- Purifiers stand beside Security Avatars 2667/2668 in the two control-room holdouts.
-    (978, 21009, 4942.48, -1222.17, -4265.09, 1,  0),
-    (979, 21571, 4937.27, -1222.00, -4184.17, 1,  0),
+    -- Exact Mark I/II rows 21009/21571 are FriendlyToAll and cannot satisfy a kill objective.
+    (978, 18347, 4942.48, -1222.17, -4265.09, 1,  0),
+    (979, 18425, 4937.27, -1222.00, -4184.17, 1,  0),
     -- The event panel uses global panel 900359's X/Z on the evidenced floor, not its bad Y=-796 row.
     (980, 22115, 5036.00, -1222.10, -4218.00, 1,  0),
     -- Stumpkins stand 3 m beside vegetation/tree nodes 2832,2595,1635,1636,2594 around location 16309.
