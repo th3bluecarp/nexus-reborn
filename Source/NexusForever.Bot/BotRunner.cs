@@ -864,7 +864,12 @@ internal sealed partial class BotRunner
     {
         WorldLocation2Entry location = definition.Location;
         if (currentWorldId != location.WorldId)
-            throw new BotFailureException($"public event {definition.Id} starts in world {location.WorldId}, but the quest phase ended in world {currentWorldId}");
+        {
+            log.Info($"public event {definition.Id}: moving from world {currentWorldId} to its start in world {location.WorldId}");
+            await TeleportToLocationAsync(location, 0f, cancellationToken);
+            if (currentWorldId != location.WorldId)
+                throw new BotFailureException($"public event {definition.Id} starts in world {location.WorldId}, but cross-world travel ended in world {currentWorldId}");
+        }
 
         var destination = new Vector3(location.Position0, location.Position1, location.Position2);
         const float stepDistance = 2f;
