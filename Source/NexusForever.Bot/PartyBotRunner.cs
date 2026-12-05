@@ -113,7 +113,7 @@ internal sealed partial class BotRunner
         finally
         {
             watchdogStop = true;
-            using var cleanupBudget = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var cleanupBudget = new CancellationTokenSource(TimeSpan.FromSeconds(8));
             try { await StopKeepAliveAsync(); }
             catch (Exception exception) { log.Info($"keep-alive stop failed: {exception.Message}"); }
             await LeavePartyAsync(cleanupBudget.Token);
@@ -1066,10 +1066,24 @@ internal sealed partial class BotRunner
     {
         if (partyGroupId == 0 || world is null || !world.Connected)
             return;
+        ulong leavingGroupId = partyGroupId;
         try
         {
             await world.SendEncryptedAsync(GameMessageOpcode.ClientGroupLeave,
-                PacketCodec.ClientGroupLeave(partyGroupId), cancellationToken);
+                PacketCodec.ClientGroupLeave(leavingGroupId), cancellationToken);
+
+            DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(4);
+            while (partyGroupId == leavingGroupId)
+            {
+                TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+                if (remaining <= TimeSpan.Zero
+                    || await TryReadWorldPacketAsync(remaining, cancellationToken) is null)
+                {
+                    log.Info($"group leave {leavingGroupId} was not confirmed before cleanup");
+                    return;
+                }
+            }
+            log.Info($"group leave {leavingGroupId} confirmed before cleanup");
         }
         catch (Exception exception)
         {
@@ -1224,6 +1238,10 @@ internal sealed partial class BotRunner
                     {
                         partyDismissed = true;
                         partyTerminationReason = $"server reported active group leave ({leave.Reason})";
+                        partyGroupId = 0;
+                        partyMembers.Clear();
+                        partyPositions.Clear();
+                        partyPositionReceivedAt.Clear();
                     }
                     break;
                 }

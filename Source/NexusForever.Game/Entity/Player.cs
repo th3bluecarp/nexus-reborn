@@ -238,6 +238,12 @@ namespace NexusForever.Game.Entity
         /// </summary>
         public bool IsLoading { get; set; } = true;
 
+        // On the first map add, base.OnAddToMap discovers every already-active entity in range before
+        // SendPacketsAfterAddToMap sends ServerPlayerCreate. The client must know its player state before
+        // it receives creates for other entities; a cold map used to hide this because only this player
+        // existed until the queued creature spawns were processed.
+        private bool initialPlayerCreateSent;
+
         public IInventory Inventory { get; private set; }
         public ICurrencyManager CurrencyManager { get; }
         public IPathManager PathManager { get; private set; }
@@ -1019,6 +1025,7 @@ namespace NexusForever.Game.Entity
 
                 playerCreate.SpecIndex = SpellManager.ActiveActionSet;
                 Session.EnqueueMessageEncrypted(playerCreate);
+                initialPlayerCreateSent = true;
 
                 // the rune window reads slots from the rune update, not from the item itself
                 foreach (IItem item in Inventory
@@ -1056,6 +1063,13 @@ namespace NexusForever.Game.Entity
                 PhasesIPerceive = 1,
                 PhasesThatPerceiveMe = 1
             });
+
+            // AddVisible still records both sides of vision during the first map add, but defers the
+            // network creates until ServerPlayerCreate has initialised the client-side player.
+            if (PreviousMap == null)
+                foreach (IGridEntity entity in visibleEntities.Values)
+                    if (entity != this)
+                        SendVisibleEntityPackets(entity);
 
             log.Trace($"Player {Name} took {(DateTime.UtcNow - start).TotalMilliseconds}ms to send packets after add to map.");
         }
@@ -1167,6 +1181,14 @@ namespace NexusForever.Game.Entity
         {
             base.AddVisible(entity);
 
+            if (PreviousMap == null && !initialPlayerCreateSent && entity != this)
+                return;
+
+            SendVisibleEntityPackets(entity);
+        }
+
+        private void SendVisibleEntityPackets(IGridEntity entity)
+        {
             if (entity is IWorldEntity worldEntity)
             {
                 Session.EnqueueMessageEncrypted(worldEntity.BuildCreatePacket(IsLoading));
