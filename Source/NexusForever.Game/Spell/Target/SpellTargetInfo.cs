@@ -27,6 +27,7 @@ namespace NexusForever.Game.Spell.Target
         public uint Guid { get; private set; }
         public SpellEffectTargetFlags Flags { get; private set; }
 
+        private IUnitEntity target;
         private readonly Dictionary<uint, ISpellTargetEffectInfo> effects = [];
 
         #region Dependency Injection
@@ -92,6 +93,7 @@ namespace NexusForever.Game.Spell.Target
             Index      = index;
             Guid       = target.Entity.Guid;
             Flags      = target.Flags;
+            this.target = target.Entity;
 
             log.LogTrace($"Initialised SpellTargetInfo for target {Guid} for spell {Collection.Spell.Spell4Id}.");
 
@@ -167,14 +169,14 @@ namespace NexusForever.Game.Spell.Target
         }
 
         /// <summary>
-        /// Return the <see cref="IUnitEntity"/> for the target.
+        /// Return the original <see cref="IUnitEntity"/> for the target.
         /// </summary>
         /// <remarks>
-        /// This will attempt to find the <see cref="IUnitEntity"/> from visible units of the caster. 
+        /// The target is retained so effect removal can clean up its server-side state after it leaves caster visibility.
         /// </remarks>
         public IUnitEntity GetTarget()
         {
-            return Collection.Spell.Caster.GetVisible<IUnitEntity>(Guid);
+            return target;
         }
 
         private void SendBuffsRemoved(List<uint> unitIds)

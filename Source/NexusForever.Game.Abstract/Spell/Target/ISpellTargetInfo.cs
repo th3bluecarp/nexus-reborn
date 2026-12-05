@@ -43,10 +43,10 @@ namespace NexusForever.Game.Abstract.Spell.Target
         void Finish();
 
         /// <summary>
-        /// Return the <see cref="IUnitEntity"/> for the target.
+        /// Return the original <see cref="IUnitEntity"/> for the target.
         /// </summary>
         /// <remarks>
-        /// This will attempt to find the <see cref="IUnitEntity"/> from visible units of the caster. 
+        /// The target is retained so effect removal can clean up its server-side state after it leaves caster visibility.
         /// </remarks>
         IUnitEntity GetTarget();
     }
