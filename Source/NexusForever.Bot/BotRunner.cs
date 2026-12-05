@@ -392,7 +392,14 @@ internal sealed partial class BotRunner
             StartKeepAlive(wholeRun.Token);
             StartWatchdog();
 
-            if (options.Paths && options.MissionsOnly)
+            if (options.Events && options.EventId.HasValue)
+            {
+                // --event is the focused live-acceptance path. Running the zone's full quest plan first can consume the
+                // entire bounded run before the requested event is reached.
+                log.Info($"single public event {options.EventId.Value}: the quest and path-mission phases are left out");
+                await RunPublicEventsAsync(wholeRun.Token);
+            }
+            else if (options.Paths && options.MissionsOnly)
             {
                 // only the path missions, no quest phase: Galeras soldier runs spend their whole 150 minutes on the quests and
                 // never reached a mission (missionTotal 0 in three runs)
