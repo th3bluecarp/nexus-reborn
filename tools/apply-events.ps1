@@ -34,7 +34,7 @@ SELECT
 '@
 
 'before (stages, units): ' + ((& $maria -h 127.0.0.1 -P 3307 -u $user -N -B -e $query nexus_forever_world) -join ' ')
-$backup = "D:\NexusForever\backup\events-before-b17-$(Get-Date -Format yyyyMMdd-HHmm).sql"
+$backup = "D:\NexusForever\backup\events-before-b17-$(Get-Date -Format yyyyMMdd-HHmmss).sql"
 & $dump -h 127.0.0.1 -P 3307 -u $user nexus_forever_world public_event_stage public_event_objective_unit --result-file=$backup
 if ($LASTEXITCODE -ne 0) { 'BACKUP FAILED'; exit 1 }
 'backup ' + (Get-Item $backup).Length + ' bytes ' + $backup

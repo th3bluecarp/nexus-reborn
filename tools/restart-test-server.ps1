@@ -7,6 +7,9 @@ if (@(Get-NetTCPConnection -LocalPort 24000 -State Established -ErrorAction Sile
     exit 2
 }
 
+$deployingFlag = 'D:\NexusForever\bot\deploying.flag'
+New-Item -ItemType File -Force $deployingFlag | Out-Null
+try {
 $sourceRoot = if (Test-Path 'D:\NexusForever\active-source.txt') {
     (Get-Content 'D:\NexusForever\active-source.txt' -Raw).Trim()
 } else {
@@ -54,3 +57,6 @@ foreach ($log in Get-ChildItem D:\NexusForever\logs\*.log | Where-Object { $_.Na
 "processes: " + @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" |
     Where-Object { $_.CommandLine -match 'NexusForever\.[A-Za-z.]+\.dll' -and $_.CommandLine -notmatch 'MSBuild|VBCSCompiler' }).Count
 if (-not $listening) { exit 1 }
+} finally {
+    Remove-Item -Force $deployingFlag -ErrorAction SilentlyContinue
+}
