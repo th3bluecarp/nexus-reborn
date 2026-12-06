@@ -55,6 +55,7 @@ namespace NexusForever.Game.Spell
 
         private UpdateTimer rechargeTimer;
         private bool buttonPressed;
+        private uint primaryTargetId;
         private CastMethod castMethod;
         private bool noCooldown => SpellInfo.Entry.SpellCoolDown == 0 && SpellInfo.Entry.SpellCoolDownIds.Where(x => x != 0).Count() == 0u;
 
@@ -183,10 +184,11 @@ namespace NexusForever.Game.Spell
         /// <summary>
         /// Used for when the client does not have continuous casting enabled
         /// </summary>
-        public void Cast()
+        public void Cast(uint targetUnitId = 0u)
         {
             Owner.SpellManager.SetAsContinuousCast(null);
 
+            primaryTargetId = targetUnitId;
             buttonPressed = true;
             CastSpell();
             buttonPressed = false;
@@ -195,10 +197,11 @@ namespace NexusForever.Game.Spell
         /// <summary>
         /// Used for continuous casting when the client has it enabled, or spells with Cast Methods like ChargeRelease
         /// </summary>
-        public void Cast(bool buttonPressed)
+        public void Cast(bool buttonPressed, uint targetUnitId = 0u)
         {
             // TODO: Handle continuous casting of spell for Player if button remains depressed
             this.buttonPressed = buttonPressed;
+            primaryTargetId = targetUnitId;
 
             // If the player depresses button after the spell had exceeded its threshold, don't try and recast the spell until button is pressed down again.
             if (buttonPressed && castMethod != CastMethod.ChargeRelease)
@@ -238,7 +241,8 @@ namespace NexusForever.Game.Spell
                 CharacterSpell         = this,
                 RootSpellInfo          = SpellInfo,
                 SpellInfo              = spellInfoToCast,
-                UserInitiatedSpellCast = true
+                UserInitiatedSpellCast = true,
+                PrimaryTargetId        = primaryTargetId
             });
         }
 

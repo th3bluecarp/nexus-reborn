@@ -1991,8 +1991,12 @@ internal sealed class BotGameData
 
     public bool IsHealingSpellBase(uint spell4BaseId)
         => SpellEffects(spell4BaseId).Any(effect =>
-            (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
-            && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ExplicitTarget));
+            effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields);
+
+    public string DescribeSpell(uint spell4Id)
+        => spells.GetEntry(spell4Id) is Spell4Entry spell
+            ? $"{spell4Id} ({spell.Description})"
+            : spell4Id.ToString();
 
     public bool IsTauntSpellBase(uint spell4BaseId)
         => SpellEffects(spell4BaseId).Any(effect => effect.EffectType == SpellEffectType.ThreatModification

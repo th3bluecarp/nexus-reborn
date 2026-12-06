@@ -8696,6 +8696,8 @@ internal sealed partial class BotRunner
 
     private void RecordPlayerHealth(uint health)
     {
+        if (currentHealth is uint partyHealthBefore)
+            ObservePartySelfHealthUpdate(partyHealthBefore, health);
         if (combatTargetGuid is not null && currentHealth is uint previousHealth && health < previousHealth)
         {
             combatDamageTaken += previousHealth - health;

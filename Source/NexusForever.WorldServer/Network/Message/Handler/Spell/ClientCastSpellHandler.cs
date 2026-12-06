@@ -26,7 +26,7 @@ namespace NexusForever.WorldServer.Network.Message.Handler.Spell
             if (!session.Player.SpellManager.IsSpellUsable(characterSpell.BaseInfo.Entry.Id))
                 return;
 
-            characterSpell.Cast();
+            characterSpell.Cast(castSpell.TargetUnitId);
         }
     }
 }

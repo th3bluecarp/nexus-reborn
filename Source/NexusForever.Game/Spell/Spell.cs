@@ -595,7 +595,15 @@ namespace NexusForever.Game.Spell
             {
                 IGridEntity explicitTargetEntity = Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId);
                 if (explicitTargetEntity is IUnitEntity unitEntity)
+                {
                     executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, unitEntity);
+                    // The final client sends a friendly unit id even for Medic cone/telegraph heals. This server did not
+                    // retain that id before this cast, so allow those healing effects to resolve on the named ally too.
+                    if (!Caster.CanAttack(unitEntity) && Parameters.SpellInfo.Effects.Any(effect =>
+                        (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
+                        && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ImplicitTarget)))
+                        executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, unitEntity);
+                }
             }
             else
                 executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, Caster);

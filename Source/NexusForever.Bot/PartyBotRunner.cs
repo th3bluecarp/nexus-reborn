@@ -17,6 +17,7 @@ internal sealed partial class BotRunner
     private const float PartyLeashDistance = 40f;
     private static readonly TimeSpan PartyMovementInterval = TimeSpan.FromMilliseconds(125);
     private static readonly TimeSpan PartyPacketPollInterval = TimeSpan.FromMilliseconds(50);
+    private const float PartyHealThreshold = 0.70f;
     private readonly Dictionary<ulong, PartyGroupMember> partyMembers = [];
     private readonly Dictionary<ulong, PartyPosition> partyPositions = [];
     private readonly Dictionary<ulong, DateTimeOffset> partyPositionReceivedAt = [];
@@ -37,6 +38,8 @@ internal sealed partial class BotRunner
     private int partySlotCursor;
     private uint? partyLeaderTarget;
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
+    private (uint Before, uint After, DateTimeOffset At)? partySelfHealthRise;
+    private bool partyHealProofLogged;
     private uint? partyEngagedTarget;
     private bool partyFollowingLogged;
     private DateTimeOffset? partyLeaderRelocateStarted;
@@ -669,11 +672,11 @@ internal sealed partial class BotRunner
     private async Task PartyCombatTickAsync(CompanionRole role, uint targetGuid, CancellationToken cancellationToken)
     {
         if (role == CompanionRole.Healer
-            && FindWeakestInjuredMember() is (ulong characterId, uint unitGuid)
+            && FindWeakestInjuredMember() is (ulong injuredCharacterId, uint unitGuid)
             && PartySlots(role, healing: true).Length > 0)
         {
             await StopPartyMovementAsync(cancellationToken);
-            await CastPartySlotAsync(role, unitGuid, characterId, healing: true, cancellationToken);
+            await CastPartySlotAsync(role, unitGuid, injuredCharacterId, healing: true, cancellationToken);
             return;
         }
 
@@ -738,7 +741,11 @@ internal sealed partial class BotRunner
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntitySelect,
             PacketCodec.ClientEntitySelect(targetGuid), cancellationToken);
         await FacePartyTargetAsync(targetPosition, cancellationToken);
-        await CastPartySlotAsync(role, targetGuid, 0ul, healing: false, cancellationToken);
+        bool preferTaunt = role == CompanionRole.Tank
+            && partyAttackedMember.TryGetValue(targetGuid, out ulong attackedMember)
+            && attackedMember != 0ul
+            && attackedMember != characterId;
+        await CastPartySlotAsync(role, targetGuid, 0ul, healing: false, cancellationToken, preferTaunt);
     }
 
     private async Task FacePartyTargetAsync(Vector3 targetPosition, CancellationToken cancellationToken)
@@ -757,22 +764,30 @@ internal sealed partial class BotRunner
 
     private (ulong CharacterId, uint UnitGuid)? FindWeakestInjuredMember()
     {
-        foreach (PartyMemberStat stat in partyStats.Values
-            .Where(stat => stat.MaxHealth > 0f && stat.Health / stat.MaxHealth < 0.8f)
-            .OrderBy(stat => stat.Health / stat.MaxHealth))
+        var candidates = partyStats.Values
+            .Where(stat => stat.MaxHealth > 0f)
+            .Select(stat => (CharacterId: stat.Identity.CharacterId, Ratio: stat.Health / stat.MaxHealth))
+            .ToList();
+        if (currentHealth is uint health && currentMaxHealth is uint max && max > 0u
+            && candidates.All(candidate => candidate.CharacterId != characterId))
+            candidates.Add((characterId, (float)health / max));
+
+        ulong leaderId = partyLeaderIdentity?.CharacterId ?? characterId;
+        foreach ((ulong memberId, float ratio) in candidates
+            .Where(candidate => candidate.Ratio < PartyHealThreshold)
+            .OrderBy(candidate => candidate.Ratio)
+            .ThenBy(candidate => candidate.CharacterId == leaderId ? 0 : 1))
         {
-            TrackedEntity? player = entities.FindPlayer(stat.Identity.CharacterId);
+            TrackedEntity? player = memberId == characterId ? entities.Get(playerGuid) : entities.FindPlayer(memberId);
             if (player is not null)
-                return (stat.Identity.CharacterId, player.Guid);
+                return (memberId, player.Guid);
         }
-        if (currentHealth is uint health && currentMaxHealth is uint max && max > 0u && health < max * 0.8f)
-            return (characterId, playerGuid);
         return null;
     }
 
-    private async Task CastPartySlotAsync(CompanionRole role, uint targetGuid, ulong healingCharacterId, bool healing, CancellationToken cancellationToken)
+    private async Task CastPartySlotAsync(CompanionRole role, uint targetGuid, ulong healingCharacterId, bool healing, CancellationToken cancellationToken, bool preferTaunt = false)
     {
-        ushort[] slots = PartySlots(role, healing);
+        ushort[] slots = PartySlots(role, healing, preferTaunt);
         if (slots.Length == 0)
             return;
         ushort slot = slots[partySlotCursor++ % slots.Length];
@@ -788,17 +803,19 @@ internal sealed partial class BotRunner
         }
     }
 
-    private ushort[] PartySlots(CompanionRole role, bool healing)
+    private ushort[] PartySlots(CompanionRole role, bool healing, bool preferTaunt = false)
     {
         if (!activeActionSetKnown || !actionSetSpellSlots.TryGetValue(activeActionSet, out ActionSetSlot[]? slots))
             return healing ? [] : GetCombatSlots();
         BotGameData data = RequireGameData();
-        IEnumerable<ActionSetSlot> selected = healing
-            ? slots.Where(slot => data.IsHealingSpellBase(slot.ObjectId))
-            : slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId)
-                && (role == CompanionRole.Tank || !data.IsTauntSpellBase(slot.ObjectId)));
-        if (!healing && role == CompanionRole.Tank)
-            selected = selected.OrderByDescending(slot => data.IsTauntSpellBase(slot.ObjectId));
+        IEnumerable<ActionSetSlot> selected;
+        if (healing)
+            selected = slots.Where(slot => data.IsHealingSpellBase(slot.ObjectId));
+        else if (role == CompanionRole.Tank && preferTaunt)
+            selected = slots.Where(slot => data.IsTauntSpellBase(slot.ObjectId))
+                .Concat(slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId)));
+        else
+            selected = slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId));
         return selected.Select(slot => slot.BagIndex).Distinct().ToArray();
     }
 
@@ -839,7 +856,7 @@ internal sealed partial class BotRunner
         if (role == CompanionRole.Healer)
             log.Info(heals.Length == 0
                 ? "healer role: DAMAGE ONLY; this character has no learned health/shield heal in its action set"
-                : $"healer role: ally health/shield healing under 80%; candidate Spell4 ids [{spellIds(heals)}], successful casts are logged from ServerSpellGo");
+                : $"healer role: lowest ally health/shield healing under 70% (leader wins ties); candidate Spell4 ids [{spellIds(heals)}], successful casts are logged from ServerSpellGo");
         else if (role == CompanionRole.Tank)
             log.Info(taunts.Length == 0
                 ? "tank role: no learned mode-5 ThreatModification spell; using ordinary attacks only"
@@ -858,7 +875,7 @@ internal sealed partial class BotRunner
             .RoleAbilitiesAvailableAtLevel(characterClass, currentLevel, healing);
         if (candidates.Count == 0)
         {
-            log.Info($"{role.ToString().ToLowerInvariant()} role setup: SpellLevel/Spell4 tables contain no qualifying {(healing ? "explicit-target Heal/HealShields" : "explicit-target mode-5 ThreatModification")} ability for {characterClass} at level {currentLevel}");
+            log.Info($"{role.ToString().ToLowerInvariant()} role setup: SpellLevel/Spell4 tables contain no qualifying {(healing ? "Heal/HealShields" : "explicit-target mode-5 ThreatModification")} ability for {characterClass} at level {currentLevel}");
             return;
         }
 
@@ -870,7 +887,7 @@ internal sealed partial class BotRunner
         }
         await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
         string learned = string.Join(',', candidates.Where(candidate => partyKnownSpellBases.Contains(candidate.Spell4BaseId)).Select(candidate => candidate.Spell4BaseId).Distinct());
-        log.Info($"{role.ToString().ToLowerInvariant()} role setup: level {currentLevel} table candidates [{string.Join(',', candidates.Select(candidate => $"{candidate.Spell4Id}/{candidate.Spell4BaseId}"))}], learned bases [{learned}]");
+        log.Info($"{role.ToString().ToLowerInvariant()} role setup: level {currentLevel} table candidates [{string.Join(',', candidates.Select(candidate => $"{RequireGameData().DescribeSpell(candidate.Spell4Id)}/base {candidate.Spell4BaseId}"))}], learned bases [{learned}]");
     }
 
     private async Task RecoverPartyDeathAsync(CancellationToken cancellationToken)
@@ -1324,6 +1341,19 @@ internal sealed partial class BotRunner
                 && (result.DamageType is DamageType.Heal or DamageType.HealShields)
                 && targetInGroup && result.Amount > 0u)
                 partyLastHeal = (targetCharacter, result.Amount, cast.Spell4Id);
+            if (!partyHealProofLogged
+                && partyMode is LeaderStandinOptions
+                && targetCharacter == characterId
+                && casterInGroup
+                && cast.CasterId != playerGuid
+                && result.DamageType == DamageType.Heal
+                && result.Amount > 0u
+                && partySelfHealthRise is { } rise
+                && DateTimeOffset.UtcNow - rise.At < TimeSpan.FromSeconds(2))
+            {
+                log.Info($"PARTY HEAL PROOF PASS: ServerPlayerHealthUpdate {rise.Before}->{rise.After}/{currentMaxHealth?.ToString() ?? "?"}; ServerSpellGo healer {casterCharacter}, Spell4 {cast.Spell4Id}, amount {result.Amount}");
+                partyHealProofLogged = true;
+            }
 
             if (result.DamageType is not (DamageType.Physical or DamageType.Tech or DamageType.Magic))
                 continue;
@@ -1338,6 +1368,12 @@ internal sealed partial class BotRunner
             else if (targetInGroup && entities.Get(cast.CasterId) is { Type: EntityType.NonPlayer or EntityType.AiTurret })
                 QueuePartyEngagement(cast.CasterId, targetCharacter);
         }
+    }
+
+    private void ObservePartySelfHealthUpdate(uint before, uint after)
+    {
+        if (partyMode is LeaderStandinOptions && after > before && playerInCombat)
+            partySelfHealthRise = (before, after, DateTimeOffset.UtcNow);
     }
 
     private void QueuePartyEngagement(uint guid, ulong victim)

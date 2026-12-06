@@ -48,7 +48,17 @@ namespace NexusForever.Game.Spell.Effect.Handler
             uint missing = target.MaxHealth - target.Health;
             uint healed  = Math.Min(amount, missing);
             if (healed > 0)
+            {
                 target.ModifyHealth(healed, DamageType.Heal, caster);
+
+                // Effective healing creates half as much threat on creatures which already hate the healed target.
+                // This is intentionally conservative and never pulls an unrelated creature into combat.
+                int threat = (int)Math.Min(Math.Max(1u, healed / 2u), int.MaxValue / 2u);
+                foreach (IUnitEntity hostile in caster.GetVisible().OfType<IUnitEntity>().Where(unit =>
+                    unit != caster && unit != target && unit.CanAttack(target)
+                    && unit.ThreatManager.GetHostile(target.Guid) != null))
+                    hostile.ThreatManager.UpdateThreat(caster, threat);
+            }
 
             executionContext.AddCombatLog(new CombatLogHeal
             {
