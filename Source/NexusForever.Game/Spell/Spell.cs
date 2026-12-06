@@ -17,6 +17,7 @@ using NexusForever.Game.Spell.Target;
 using NexusForever.Game.Spell.Type;
 using NexusForever.Game.Static;
 using NexusForever.Game.Static.Entity;
+using NexusForever.Game.Static.Reputation;
 using NexusForever.Game.Static.Spell;
 using NexusForever.Game.Static.Spell.Effect;
 using NexusForever.GameTable.Model;
@@ -602,23 +603,28 @@ namespace NexusForever.Game.Spell
             // Add Caster Entity with the appropriate SpellEffectTargetFlags.
             executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.Caster, Caster);
 
-            // Add Targeted Entity with the appropriate SpellEffectTargetFlags.
-            if (Parameters.PrimaryTargetId > 0)
+            // Self mechanics and an absent/invisible/invalid id keep the historical caster target. A client may
+            // retain a hostile selection while using an innate, dash or self buff; that selection must not turn a
+            // self-only ExplicitTarget effect into an attack on the selected unit.
+            IUnitEntity explicitTarget = ResolveExplicitTarget();
+            if (explicitTarget != null)
             {
-                IGridEntity explicitTargetEntity = Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId);
-                if (explicitTargetEntity is IUnitEntity unitEntity)
-                {
-                    executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, unitEntity);
-                    // The final client sends a friendly unit id even for Medic cone/telegraph heals. This server did not
-                    // retain that id before this cast, so allow those healing effects to resolve on the named ally too.
-                    if (!Caster.CanAttack(unitEntity) && Parameters.SpellInfo.Effects.Any(effect =>
+                executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, explicitTarget);
+
+                // The final client sends a friendly unit id even for Medic cone/telegraph heals. Retain that
+                // convenience only for a genuinely friendly target inside the ordinary acquisition range and every
+                // telegraph. Neutral creatures and a selected enemy are not alternate heal targets.
+                if (explicitTarget != Caster
+                    && IsFriendlyHealTarget(explicitTarget)
+                    && Parameters.SpellInfo.Effects.Any(effect =>
                         effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ImplicitTarget)
                         && EffectTreeContainsHeal(effect, [])))
-                        executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, unitEntity);
+                {
+                    InitialiseTelegraphs();
+                    if (IsInExplicitHealArea(explicitTarget))
+                        executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, explicitTarget);
                 }
             }
-            else
-                executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, Caster);
 
             // TODO: this might not be entirely correct, research this more...
             if (Parameters.SpellInfo.BaseInfo.TargetMechanics.TargetType
@@ -650,6 +656,51 @@ namespace NexusForever.Game.Spell
             foreach (ISpellTargetImplicit implicitTarget in implicitTargets)
                 if (implicitTarget.Result == null)
                     executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, implicitTarget.Entity);
+        }
+
+        private IUnitEntity ResolveExplicitTarget()
+        {
+            Spell4TargetMechanicsEntry mechanics = Parameters.SpellInfo.BaseInfo.TargetMechanics;
+            if (mechanics.TargetType == SpellTargetMechanicType.Self || Parameters.PrimaryTargetId == 0u)
+                return Caster;
+
+            if (Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId) is not IUnitEntity target)
+                return Caster;
+
+            Disposition disposition = Caster.GetDispositionTo(target.Faction1);
+            if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.AlsoIncludeEnemies))
+            {
+                // Mixed spells can heal allies and damage enemies through different effects/proxy branches. The
+                // individual Heal/Damage handlers enforce effect compatibility; admit either disposition here while
+                // still excluding neutral units from the explicit-target collection.
+                if (disposition != Disposition.Friendly && !Caster.CanAttack(target))
+                    return null;
+            }
+            else if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsFriendly) && disposition != Disposition.Friendly)
+                return null;
+            if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsEnemy) && !Caster.CanAttack(target))
+                return null;
+            if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsPlayer) && target is not IPlayer)
+                return null;
+
+            return target;
+        }
+
+        private bool IsFriendlyHealTarget(IUnitEntity target)
+            => target.IsAlive && Caster.GetDispositionTo(target.Faction1) == Disposition.Friendly;
+
+        private bool IsInExplicitHealArea(IUnitEntity target)
+        {
+            float maxRange = Parameters.SpellInfo.Entry.TargetMaxRange;
+            if (maxRange > 0f
+                && Vector3.Distance(Caster.Position, target.Position) > maxRange + Caster.HitRadius * 0.5f + target.HitRadius * 0.5f)
+                return false;
+
+            if (telegraphs.Count > 0 && telegraphs.Any(telegraph => !telegraph.InsideTelegraph(target.Position, target.HitRadius)))
+                return false;
+
+            // A zero-range spell with no telegraph has no evidence that a different unit is reachable.
+            return maxRange > 0f || telegraphs.Count > 0;
         }
 
         private static bool EffectTreeContainsHeal(Spell4EffectsEntry effect, HashSet<uint> visited)
@@ -849,8 +900,9 @@ namespace NexusForever.Game.Spell
 
         protected virtual uint GetPrimaryTargetId()
         {
-            if (Parameters.PrimaryTargetId > 0)
-                return Parameters.PrimaryTargetId;
+            IUnitEntity explicitTarget = ResolveExplicitTarget();
+            if (explicitTarget != null)
+                return explicitTarget.Guid;
 
             if (Parameters.PositionalUnitId > 0)
                 return Parameters.PositionalUnitId;

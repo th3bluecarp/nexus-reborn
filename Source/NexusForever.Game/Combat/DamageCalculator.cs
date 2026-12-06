@@ -43,6 +43,7 @@ namespace NexusForever.Game.Combat
         {
             damageDescription.DamageType   = info.Entry.DamageType;
             damageDescription.CombatResult = CombatResult.Hit;
+            damageDescription.ThreatMultiplier = info.Entry.ThreatMultiplier;
 
             var castData = new CombatLogCastData
             {

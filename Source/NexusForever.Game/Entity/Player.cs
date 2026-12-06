@@ -99,6 +99,7 @@ namespace NexusForever.Game.Entity
         public override EntityType Type => EntityType.Player;
 
         public IAccount Account { get; private set; }
+        public bool IsManagedPartyBot { get; set; }
 
         public Abstract.Identity Identity { get; private set; }
 

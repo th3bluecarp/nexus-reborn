@@ -82,34 +82,32 @@ namespace NexusForever.Game.Spell
             if (Data.Entry.TickTime > 0)
             {
                 double tickTime = Data.Entry.TickTime;
-                if (Data.Entry.DurationTime > 0)
+                // DurationTime is the proxy effect's own lifetime. Some rows leave it at zero and put the
+                // lifetime on their parent Spell4 instead (for example Water Twister: ChannelMaxTime 8000,
+                // 250 ms proxy tick). Bound those ticks by the parent. A row with neither lifetime keeps the
+                // historical one delayed execution instead of pinning the parent spell alive forever.
+                uint duration = Data.Entry.DurationTime;
+                if (duration == 0u)
                 {
-                    int executions = (int)(Data.Entry.DurationTime / tickTime);
-                    for (int i = 1; i <= executions; i++)
-                    {
-                        events.EnqueueEvent(new SpellEvent(tickTime * i / 1000d, () =>
-                        {
-                            caster.CastSpell(Data.PeriodicSpellId, proxyParameters);
-                        }));
-                    }
+                    uint spellDuration = ParentSpell.Parameters.SpellInfo.Entry.SpellDuration;
+                    if (spellDuration < uint.MaxValue)
+                        duration = spellDuration;
+                    uint channelDuration = ParentSpell.Parameters.SpellInfo.Entry.ChannelMaxTime;
+                    if (channelDuration < uint.MaxValue)
+                        duration = Math.Max(duration, channelDuration);
                 }
-                else
-                    events.EnqueueEvent(TickingEvent(events, tickTime, () =>
+
+                int executions = duration > 0u ? (int)(duration / tickTime) : 1;
+                for (int i = 1; i <= executions; i++)
+                {
+                    events.EnqueueEvent(new SpellEvent(tickTime * i / 1000d, () =>
                     {
                         caster.CastSpell(Data.PeriodicSpellId, proxyParameters);
                     }));
+                }
             }
             else
                 caster.CastSpell(Data.SpellId, proxyParameters);
-        }
-
-        private SpellEvent TickingEvent(ISpellEventManager events, double tickTime, Action action)
-        {
-            return new SpellEvent(tickTime / 1000d, () =>
-            {
-                action.Invoke();
-                events.EnqueueEvent(TickingEvent(events, tickTime, action));
-            });
         }
     }
 }

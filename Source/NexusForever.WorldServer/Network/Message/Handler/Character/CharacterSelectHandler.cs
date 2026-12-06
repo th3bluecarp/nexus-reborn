@@ -13,6 +13,7 @@ using NexusForever.Network.Message;
 using NexusForever.Network.World.Message.Model;
 using NexusForever.Network.World.Message.Model.Pregame;
 using NexusForever.Network.World.Message.Static;
+using NexusForever.WorldServer.PartyBots;
 
 namespace NexusForever.WorldServer.Network.Message.Handler.Character
 {
@@ -24,17 +25,20 @@ namespace NexusForever.WorldServer.Network.Message.Handler.Character
         private readonly IEntityFactory entityFactory;
         private readonly IGameTableManager gameTableManager;
         private readonly IMapManager mapManager;
+        private readonly PartyBotManager partyBotManager;
 
         public CharacterSelectHandler(
             ICleanupManager cleanupManager,
             IEntityFactory entityFactory,
             IGameTableManager gameTableManager,
-            IMapManager mapManager)
+            IMapManager mapManager,
+            PartyBotManager partyBotManager)
         {
             this.cleanupManager         = cleanupManager;
             this.entityFactory          = entityFactory;
             this.gameTableManager       = gameTableManager;
             this.mapManager             = mapManager;
+            this.partyBotManager        = partyBotManager;
         }
 
         #endregion
@@ -65,6 +69,7 @@ namespace NexusForever.WorldServer.Network.Message.Handler.Character
 
             session.Player = entityFactory.CreateEntity<IPlayer>();
             session.Player.Initialise(session, session.Account, character);
+            partyBotManager.ConfigurePlayer(session.Player);
 
             WorldEntry entry = gameTableManager.World.GetEntry(character.WorldId);
             if (entry == null)

@@ -35,6 +35,7 @@ internal sealed partial class BotRunner
     private bool partyLeaderDisconnected;
     private bool partyDismissed;
     private bool partyHolding;
+    private bool partyCombatHolding;
     private Vector3? previousLeaderPosition;
     private Vector3? leaderDirection;
     private DateTimeOffset lastJoinRequest = DateTimeOffset.MinValue;
@@ -50,6 +51,12 @@ internal sealed partial class BotRunner
     private DateTimeOffset partyNextHealAttempt = DateTimeOffset.MinValue;
     private (uint Before, uint After, DateTimeOffset At)? partySelfHealthRise;
     private bool partyHealProofLogged;
+    private ulong partyTankCharacterId;
+    private bool partyTankCreatureDamageObserved;
+    private bool partyTankHealerReleased;
+    private bool partyTankProofWindowActive;
+    private int partyTankProofTankHits;
+    private int partyTankProofOtherHits;
     private bool partyHealProofMode;
     private bool partyLeaderCreatureDamageObserved;
     private uint? partyEngagedTarget;
@@ -131,6 +138,10 @@ internal sealed partial class BotRunner
                     report.Title = "Party movement observer";
                     await RunPartyObserverAsync(observer, wholeRun.Token);
                     break;
+                case ReviewProofOptions proof:
+                    report.Title = "Party review focused proofs";
+                    await RunReviewProofAsync(proof, wholeRun.Token);
+                    break;
             }
             report.Result = "PASS";
             report.Failure = null;
@@ -193,6 +204,9 @@ internal sealed partial class BotRunner
         await ConfigurePartyActionSetAsync(companion.Role, cancellationToken);
         partyState = "following";
         log.Info($"READY: joined and arrived; leader {companion.Leader}, group {partyGroupId}, size {partyMembers.Count}, role {companion.Role.ToString().ToLowerInvariant()}");
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+            PacketCodec.ClientPartyChat($"party-role:{companion.Role.ToString().ToLowerInvariant()}", chatMessageId++), cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
 
         DateTimeOffset nextFollow = DateTimeOffset.MinValue;
         DateTimeOffset nextHeartbeat = DateTimeOffset.MinValue;
@@ -218,7 +232,7 @@ internal sealed partial class BotRunner
 
             // The observer proof isolates follower transport. Ambient creatures near the fixed course must not
             // turn it into a combat/cast-cadence test and leave the companions stationary for half the run.
-            uint? target = partyMovementProofActive ? null : SelectPartyTarget(companion.Role);
+            uint? target = partyMovementProofActive || partyCombatHolding ? null : SelectPartyTarget(companion.Role);
             if (target is uint targetGuid)
             {
                 partyState = "engaged";
@@ -1116,7 +1130,11 @@ internal sealed partial class BotRunner
             selected = slots.Where(slot => partyRoleSpellBases.Contains(slot.ObjectId));
         else if (role == CompanionRole.Tank && preferTaunt)
             selected = slots.Where(slot => data.IsTauntSpellBase(slot.ObjectId))
-                .Concat(slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId)));
+                .Concat(slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId))
+                    .OrderByDescending(slot => data.DamageThreatMultiplier(slot.ObjectId)));
+        else if (role == CompanionRole.Tank)
+            selected = slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId))
+                .OrderByDescending(slot => data.DamageThreatMultiplier(slot.ObjectId));
         else
             selected = slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId));
         return selected
@@ -1147,7 +1165,9 @@ internal sealed partial class BotRunner
         // Keep one of the eight action slots available for the normal damage fallback.
         uint[] heals = ordered.Where(partyRoleSpellBases.Contains).Take(7).ToArray();
         uint[] taunts = ordered.Where(data.IsTauntSpellBase).Take(2).ToArray();
-        uint[] attacks = ordered.Where(id => !data.IsHealingSpellBase(id) && !data.IsTauntSpellBase(id)).ToArray();
+        uint[] attacks = ordered.Where(id => !data.IsHealingSpellBase(id) && !data.IsTauntSpellBase(id))
+            .OrderByDescending(data.DamageThreatMultiplier)
+            .ToArray();
         uint[] wanted = role switch
         {
             CompanionRole.Healer => heals.Concat(attacks).Take(8).ToArray(),
@@ -1169,9 +1189,14 @@ internal sealed partial class BotRunner
                 ? "healer role: DAMAGE ONLY; this character has no learned health/shield heal in its action set"
                 : $"healer role: lowest ally health/shield healing under 70% (leader wins ties); candidate spells [{spells(heals)}], successful casts are logged from ServerSpellGo");
         else if (role == CompanionRole.Tank)
+        {
+            string threatAttacks = string.Join(',', attacks
+                .Where(id => data.DamageThreatMultiplier(id) > 1f)
+                .Select(id => $"base {id} x{data.DamageThreatMultiplier(id):0.##}"));
             log.Info(taunts.Length == 0
-                ? "tank role: no learned mode-5 ThreatModification spell; using ordinary attacks only"
-                : $"tank role: mode-5 ThreatModification first; candidate Spell4 ids [{spellIds(taunts)}]");
+                ? $"tank role: no learned mode-5 ThreatModification spell; prioritising table-defined damage threat multipliers [{threatAttacks}]"
+                : $"tank role: mode-5 ThreatModification first; candidate Spell4 ids [{spellIds(taunts)}]; table-defined damage threat multipliers [{threatAttacks}]");
+        }
         else
             log.Info("dps role: leader-engaged target first, then lowest-health engaged target");
     }
@@ -1374,10 +1399,21 @@ internal sealed partial class BotRunner
         {
             partyLeaderCreatureDamageObserved = false;
             partySelfHealthRise = null;
-            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
-                PacketCodec.ClientPartyChat("prove-heal", chatMessageId++), cancellationToken);
+            if (standin.RequireTank)
+            {
+                if (partyTankCharacterId == 0ul)
+                    throw new BotFailureException("PARTY TANK PROOF FAIL: no tank role identity was announced");
+                await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                    PacketCodec.ClientPartyChat("tank-proof-healer-hold", chatMessageId++), cancellationToken);
+                log.Info("tank/heal proof setup: healer combat held; leader will take one hit, then tank must establish and retain creature threat through the heal");
+            }
+            else
+            {
+                await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                    PacketCodec.ClientPartyChat("prove-heal", chatMessageId++), cancellationToken);
+                log.Info("heal proof injury phase: companions hold damage until a creature hurts the leader below 70% and the healer restores health");
+            }
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
-            log.Info("heal proof injury phase: companions hold damage until a creature hurts the leader below 70% and the healer restores health");
         }
 
         for (int kill = 1; kill <= standin.KillCount; kill++)
@@ -1420,8 +1456,19 @@ internal sealed partial class BotRunner
                             log.Info($"heal proof injury phase: engaging creature {target.Guid} until its first server-reported hit, then withholding leader damage");
                         }
                     }
-                    else
+                    else if (standin.RequireTank && !partyTankCreatureDamageObserved)
                         await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+                    else
+                    {
+                        if (standin.RequireTank && !partyTankHealerReleased)
+                        {
+                            partyTankHealerReleased = true;
+                            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                                PacketCodec.ClientPartyChat("tank-proof-healer-release", chatMessageId++), cancellationToken);
+                            log.Info($"tank/heal proof: tank now owns creature {target.Guid}; healer released while threat-target observation continues");
+                        }
+                        await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+                    }
                 }
                 else
                     await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
@@ -1440,6 +1487,12 @@ internal sealed partial class BotRunner
                 }
             }
         }
+        if (standin.RequireTank)
+        {
+            if (partyTankProofTankHits < 1 || partyTankProofOtherHits != 0)
+                throw new BotFailureException($"PARTY TANK PROOF FAIL: from tank threat establishment through heal completion, creature hits tank={partyTankProofTankHits}, other-party={partyTankProofOtherHits}");
+            log.Info($"PARTY TANK PROOF PASS: from tank threat establishment through healer ServerSpellGo, creature damage hits tank={partyTankProofTankHits}, other-party={partyTankProofOtherHits}; tank character={partyTankCharacterId}");
+        }
         if (standin.SummonCommand)
         {
             await SendCheatAsync("!party dismiss", cancellationToken);
@@ -1453,6 +1506,179 @@ internal sealed partial class BotRunner
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
             log.Info("dismissed");
         }
+    }
+
+    private sealed record FocusedCastObservation(
+        SpellCastStart Root,
+        IReadOnlyList<SpellCastStart> Starts,
+        IReadOnlyList<SpellGoResult> Results);
+
+    private async Task RunReviewProofAsync(ReviewProofOptions proof, CancellationToken cancellationToken)
+    {
+        if (currentLevel < 50u)
+            await RaiseLevelAsync(50u, cancellationToken);
+        string command = string.Create(CultureInfo.InvariantCulture,
+            $"!tele coordinates {proof.Position.X:R} {proof.Position.Y:R} {proof.Position.Z:R} {proof.WorldId}");
+        await SendTeleportAsync(command, includeWorld: true, cancellationToken);
+        await WaitForPartyWorldEntryAsync(DateTimeOffset.UtcNow.AddSeconds(30), "focused review proof teleport", cancellationToken);
+        float distance = Vector3.Distance(lastPosition, proof.Position);
+        if (currentWorldId != proof.WorldId || distance > 10f)
+            throw new BotFailureException($"focused review proof teleport completed in world {currentWorldId}, {distance:0.0} m from requested position");
+
+        TrackedEntity? hostile = null;
+        DateTimeOffset targetDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        while (hostile is null && DateTimeOffset.UtcNow < targetDeadline)
+        {
+            hostile = entities.FindNearestVisibleNonPlayer(new HashSet<uint> { proof.CreatureId }, lastPosition, 100f);
+            if (hostile is null)
+                await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+        if (hostile is null)
+            throw new BotFailureException($"focused review proof creature {proof.CreatureId} was not visible within 100 m");
+
+        const uint selfSpellBase = 25595u; // Field Probes
+        const uint selfSpell4 = 41398u;
+        const uint healSpellBase = 19030u; // Mind Over Body
+        const uint healSpell4 = 32820u;
+        foreach (uint spellBase in new[] { selfSpellBase, healSpellBase })
+        {
+            if (partyKnownSpellBases.Contains(spellBase))
+                continue;
+            await SendCheatAsync($"!spell add {spellBase}", cancellationToken);
+            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+        if (!partyKnownSpellBases.Contains(selfSpellBase) || !partyKnownSpellBases.Contains(healSpellBase))
+            throw new BotFailureException("focused review proof could not learn Field Probes and Mind Over Body");
+
+        uint[] actionSet = [selfSpellBase, healSpellBase, 0u, 0u, 0u, 0u, 0u, 0u];
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientRequestActionSetChanges,
+            PacketCodec.ClientPartyActionSet(activeActionSet, actionSet), cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        ushort selfBag = FindAbilityBag(selfSpellBase);
+        ushort healBag = FindAbilityBag(healSpellBase);
+
+        log.Info($"TARGET SAFETY PROOF: hostile selected guid={hostile.Guid}, creature={proof.CreatureId}; casting self-only Field Probes and heal Mind Over Body with that hostile id");
+        FocusedCastObservation self = await ObserveFocusedCastAsync(selfBag, selfSpell4, hostile.Guid, TimeSpan.FromSeconds(4), cancellationToken);
+        SpellCastStart? selfProxy = self.Starts.FirstOrDefault(start => start.Spell4Id is 41404u or 55046u);
+        bool selfPass = self.Root.PrimaryTargetId == playerGuid
+            && selfProxy is { PrimaryTargetId: var proxyTarget } && proxyTarget == playerGuid
+            && self.Starts.All(start => start.PrimaryTargetId != hostile.Guid)
+            && self.Results.All(result => result.TargetId != hostile.Guid);
+        if (!selfPass)
+            throw new BotFailureException($"TARGET SAFETY PROOF FAIL self-only: rootTarget={self.Root.PrimaryTargetId}, proxyTarget={selfProxy?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}");
+        log.Info($"TARGET SAFETY SELF PASS: Field Probes root target={self.Root.PrimaryTargetId}, proxy Spell4 {selfProxy!.Spell4Id} target={selfProxy.PrimaryTargetId}, hostile={hostile.Guid}, hostile effects=0");
+
+        uint hostileHealthBefore = hostile.Health ?? 0u;
+        FocusedCastObservation heal = await ObserveFocusedCastAsync(healBag, healSpell4, hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
+        uint hostileHealthAfter = entities.Get(hostile.Guid)?.Health ?? hostileHealthBefore;
+        int hostileHealResults = heal.Results.Count(result => result.TargetId == hostile.Guid
+            && result.DamageType is DamageType.Heal or DamageType.HealShields);
+        if (hostileHealResults != 0 || hostileHealthAfter > hostileHealthBefore)
+            throw new BotFailureException($"TARGET SAFETY PROOF FAIL heal: hostile heal results={hostileHealResults}, health {hostileHealthBefore}->{hostileHealthAfter}");
+        log.Info($"TARGET SAFETY HEAL PASS: Mind Over Body hostile target={hostile.Guid}, hostile heal effects={hostileHealResults}, hostile health={hostileHealthBefore}->{hostileHealthAfter}");
+
+        await ProvePeriodicProxyAsync(35605u, 35794u, 32, TimeSpan.FromSeconds(12), "Water Twister parent ChannelMaxTime=8000ms, proxy duration=0, tick=250ms", cancellationToken);
+        await ProvePeriodicProxyAsync(42439u, 42436u, 4, TimeSpan.FromSeconds(4), "Blight Grasp proxy duration=1000ms, tick=250ms", cancellationToken);
+    }
+
+    private ushort FindAbilityBag(uint spellBase)
+    {
+        InventoryItemInfo? item = inventory.Values.FirstOrDefault(candidate =>
+            candidate.Location == InventoryLocation.Ability && candidate.ItemId == spellBase);
+        if (item is null || item.BagIndex > ushort.MaxValue)
+            throw new BotFailureException($"focused review proof has no ability-bag item for spell base {spellBase}");
+        return (ushort)item.BagIndex;
+    }
+
+    private async Task<FocusedCastObservation> ObserveFocusedCastAsync(
+        ushort bagIndex,
+        uint spell4Id,
+        uint hostileGuid,
+        TimeSpan observeFor,
+        CancellationToken cancellationToken)
+    {
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntitySelect,
+            PacketCodec.ClientEntitySelect(hostileGuid), cancellationToken);
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
+            PacketCodec.ClientCastSpell(spellCastId++, bagIndex, hostileGuid), cancellationToken);
+
+        SpellCastStart? root = null;
+        var starts = new List<SpellCastStart>();
+        var trackedServerIds = new HashSet<uint>();
+        var results = new List<SpellGoResult>();
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + observeFor;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(deadline - DateTimeOffset.UtcNow, cancellationToken);
+            if (packet is null)
+                break;
+            if (packet.Opcode == GameMessageOpcode.ServerSpellStart)
+            {
+                SpellCastStart start = PacketCodec.ParseSpellStart(packet.Body);
+                if (start.CasterId == playerGuid && (start.Spell4Id == spell4Id || start.RootSpell4Id == spell4Id))
+                {
+                    starts.Add(start);
+                    trackedServerIds.Add(start.ServerUniqueId);
+                    if (start.Spell4Id == spell4Id)
+                        root ??= start;
+                }
+            }
+            else if (packet.Opcode == GameMessageOpcode.ServerSpellGo)
+            {
+                SpellGoInfo go = PacketCodec.ParseSpellGo(packet.Body);
+                if (trackedServerIds.Contains(go.ServerUniqueId))
+                    results.AddRange(go.Results);
+            }
+        }
+        if (root is null)
+            throw new BotFailureException($"focused review proof Spell4 {spell4Id} did not start");
+        return new FocusedCastObservation(root, starts, results);
+    }
+
+    private async Task ProvePeriodicProxyAsync(
+        uint parentSpell4Id,
+        uint childSpell4Id,
+        int expectedTicks,
+        TimeSpan timeout,
+        string description,
+        CancellationToken cancellationToken)
+    {
+        await SendCheatAsync($"!spell cast spell {parentSpell4Id}", cancellationToken);
+        uint? parentServerId = null;
+        int ticks = 0;
+        bool parentFinished = false;
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
+        DateTimeOffset? finishedAt = null;
+        while (DateTimeOffset.UtcNow < deadline && (finishedAt is null || DateTimeOffset.UtcNow - finishedAt < TimeSpan.FromMilliseconds(400)))
+        {
+            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+            if (finishedAt is DateTimeOffset finish)
+                remaining = TimeSpan.FromMilliseconds(400) - (DateTimeOffset.UtcNow - finish);
+            if (remaining <= TimeSpan.Zero)
+                break;
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(remaining, cancellationToken);
+            if (packet is null)
+                break;
+            if (packet.Opcode == GameMessageOpcode.ServerSpellStart)
+            {
+                SpellCastStart start = PacketCodec.ParseSpellStart(packet.Body);
+                if (start.CasterId != playerGuid)
+                    continue;
+                if (start.Spell4Id == parentSpell4Id)
+                    parentServerId ??= start.ServerUniqueId;
+                if (start.Spell4Id == childSpell4Id && start.RootSpell4Id == parentSpell4Id)
+                    ticks++;
+            }
+            else if (packet.Opcode == GameMessageOpcode.ServerSpellFinish
+                && parentServerId == PacketCodec.ParseSpellFinish(packet.Body))
+            {
+                parentFinished = true;
+                finishedAt = DateTimeOffset.UtcNow;
+            }
+        }
+        if (!parentFinished || ticks != expectedTicks)
+            throw new BotFailureException($"PERIODIC PROXY PROOF FAIL: parent {parentSpell4Id}, child {childSpell4Id}, ticks {ticks}/{expectedTicks}, parentFinished={parentFinished}");
+        log.Info($"PERIODIC PROXY PROOF PASS: {description}; child Spell4 {childSpell4Id} starts={ticks}/{expectedTicks}; parent Spell4 {parentSpell4Id} finished=true");
     }
 
     private async Task RunLeaderMovementProofCourseAsync(CancellationToken cancellationToken)
@@ -1845,6 +2071,16 @@ internal sealed partial class BotRunner
                                 partyHolding = true;
                                 log.Info("heal proof injury phase: withholding damage until a group heal lands");
                                 break;
+                            case "tank-proof-healer-hold" when chatCompanion.Role == CompanionRole.Healer:
+                                partyCombatHolding = true;
+                                partyHolding = true;
+                                log.Info("tank/heal proof: healer holding combat and healing until tank establishes threat");
+                                break;
+                            case "tank-proof-healer-release" when chatCompanion.Role == CompanionRole.Healer:
+                                partyCombatHolding = false;
+                                partyHealProofMode = true;
+                                log.Info("tank/heal proof: tank established threat; healer released to heal while withholding damage");
+                                break;
                             case "movement-proof-start":
                                 partyMovementProofActive = true;
                                 partyEngagements.Clear();
@@ -1857,6 +2093,17 @@ internal sealed partial class BotRunner
                                 log.Info("movement proof: combat handling resumed");
                                 break;
                         }
+                    }
+                    break;
+                }
+                case GameMessageOpcode.ServerChat when partyMode is LeaderStandinOptions:
+                {
+                    PartyChat chat = PacketCodec.ParseServerChat(packet.Body);
+                    if (chat.Channel == ChatChannelType.Party
+                        && chat.Text.Trim().Equals("party-role:tank", StringComparison.OrdinalIgnoreCase))
+                    {
+                        partyTankCharacterId = chat.From.CharacterId;
+                        log.Info($"tank proof identity: {chat.FromName}, character {partyTankCharacterId}");
                     }
                     break;
                 }
@@ -1963,6 +2210,7 @@ internal sealed partial class BotRunner
             {
                 log.Info($"PARTY HEAL PROOF PASS: ServerPlayerHealthUpdate {rise.Before}->{rise.After}/{currentMaxHealth?.ToString() ?? "?"}; ServerSpellGo healer {casterCharacter}, Spell4 {cast.Spell4Id}, amount {result.Amount}");
                 partyHealProofLogged = true;
+                partyTankProofWindowActive = false;
             }
             if (partyHealProofMode && casterInGroup
                 && targetCharacter == partyLeaderIdentity?.CharacterId
@@ -1985,7 +2233,27 @@ internal sealed partial class BotRunner
                     partyLeaderTarget = result.TargetId;
             }
             else if (targetInGroup && entities.Get(cast.CasterId) is { Type: EntityType.NonPlayer or EntityType.AiTurret })
+            {
                 QueuePartyEngagement(cast.CasterId, targetCharacter);
+                if (partyMode is LeaderStandinOptions { RequireTank: true }
+                    && partyLeaderCreatureDamageObserved
+                    && !partyHealProofLogged)
+                {
+                    if (targetCharacter == partyTankCharacterId && !partyTankCreatureDamageObserved)
+                    {
+                        partyTankCreatureDamageObserved = true;
+                        partyTankProofWindowActive = true;
+                        log.Info($"tank/heal proof: creature {cast.CasterId} damage moved to tank {partyTankCharacterId}; observation window opened");
+                    }
+                    if (partyTankProofWindowActive)
+                    {
+                        if (targetCharacter == partyTankCharacterId)
+                            partyTankProofTankHits++;
+                        else
+                            partyTankProofOtherHits++;
+                    }
+                }
+            }
         }
     }
 

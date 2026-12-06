@@ -31,6 +31,63 @@ public sealed class PartyBotManager
         config = options.Value;
     }
 
+    /// <summary>
+    /// Mark a player session only when its authenticated account is in the configured party-bot account family.
+    /// Character names are intentionally irrelevant: a real client may create the same generated-name shape. The
+    /// account-family check also covers externally launched, headless integration-test bots which are not children
+    /// of this manager process.
+    /// </summary>
+    public void ConfigurePlayer(IPlayer player)
+    {
+        if (!config.Enabled)
+            return;
+        BotProcess? bot = processes.Values.SelectMany(value => value)
+            .FirstOrDefault(candidate => !candidate.Process.HasExited
+                && string.Equals(AccountEmail(candidate.Suffix), player.Account.Email, StringComparison.OrdinalIgnoreCase));
+        if (bot == null && !IsConfiguredBotAccount(player.Account.Email))
+            return;
+
+        player.IsManagedPartyBot = true;
+        log.LogInformation("Authenticated account {AccountId} is managed party bot role {Role}; owner movement acknowledgement enabled.",
+            player.Account.Id, bot?.Role ?? "external-test");
+    }
+
+    private bool IsConfiguredBotAccount(string email)
+    {
+        int placeholder = config.Email.IndexOf("{0}", StringComparison.Ordinal);
+        string prefix;
+        string suffix;
+        if (placeholder >= 0)
+        {
+            prefix = config.Email[..placeholder];
+            suffix = config.Email[(placeholder + 3)..];
+        }
+        else
+        {
+            int at = config.Email.IndexOf('@');
+            prefix = at > 0 ? config.Email[..at] : config.Email;
+            suffix = at > 0 ? config.Email[at..] : string.Empty;
+        }
+
+        if (!email.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            || !email.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            || email.Length <= prefix.Length + suffix.Length)
+            return false;
+        ReadOnlySpan<char> accountSuffix = email.AsSpan(prefix.Length, email.Length - prefix.Length - suffix.Length);
+        foreach (char character in accountSuffix)
+            if (!char.IsAsciiDigit(character))
+                return false;
+        return true;
+    }
+
+    private string AccountEmail(int suffix)
+    {
+        if (config.Email.Contains("{0}", StringComparison.Ordinal))
+            return string.Format(CultureInfo.InvariantCulture, config.Email, suffix);
+        int at = config.Email.IndexOf('@');
+        return at > 0 ? $"{config.Email[..at]}{suffix}{config.Email[at..]}" : config.Email + suffix;
+    }
+
     public string Summon(IPlayer leader, IReadOnlyList<string> requestedRoles)
     {
         if (!config.Enabled)

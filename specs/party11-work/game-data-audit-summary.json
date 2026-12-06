@@ -1,0 +1,40 @@
+{
+  "source": "D:\\NexusForever\\data (read-only final client JSON/TBL exports, 2026-12-06)",
+  "counts": {
+    "class_tagged_player_spell4": 14145,
+    "self_mechanic_explicit_without_caster": 298,
+    "learnable_self_mechanic_explicit_without_caster": 2,
+    "healing_effect_tree_explicit_without_caster": 609,
+    "learnable_healing_effect_tree_explicit_without_caster": 3,
+    "self_or_healing_explicit_without_caster": 876,
+    "implicit_heal_roots": 761,
+    "periodic_proxy_tick_no_duration": 831,
+    "periodic_proxy_tick_no_duration_player_rows": 257,
+    "periodic_proxy_tick_no_duration_nonplayer_rows": 574,
+    "periodic_proxy_tick_no_duration_parent_spells": 729,
+    "periodic_proxy_tick_with_duration": 757,
+    "periodic_proxy_tick_with_duration_player_rows": 176,
+    "periodic_proxy_tick_with_duration_nonplayer_rows": 581,
+    "periodic_proxy_tick_with_duration_parent_spells": 682,
+    "engineer_spelllevel_at_or_below_level_7": 10,
+    "engineer_level_7_mode_5_threat_modification": 0
+  },
+  "examples": {
+    "self_explicit": ["Field Probes (Spell4 41398)", "Nullifier (Spell4 70757)"],
+    "healing_explicit": ["Mind Over Body (Spell4 32820)", "Bolster (Spell4 32821)"],
+    "implicit_heal_roots": ["Mending Probes (Spell4 41333, 15m)", "Crisis Wave (Spell4 41382, 17.5m)"],
+    "periodic_no_duration": [
+      "Water Twister 35605 -> 35794, 250ms tick, parent ChannelMaxTime 8000ms (32)",
+      "Water Hazard 35804 -> 35879, 250ms tick, parent ChannelMaxTime 15000ms (60)"
+    ],
+    "periodic_with_duration": [
+      "Alpha Call 2149 -> 2150, 5000ms tick, 60000ms duration (12)",
+      "Energy Pulse 4002 -> 4010, 2000ms tick, 60000ms duration (30)"
+    ],
+    "engineer_threat": [
+      "Zap Spell4 41438, level 1, damage ThreatMultiplier 2.0",
+      "Particle Ejector Spell4 34658, level 6, damage ThreatMultiplier 1.35",
+      "Flak Cannon Spell4 41426, level 6, proxy-child damage ThreatMultiplier 1.25"
+    ]
+  }
+}

@@ -16,5 +16,6 @@ namespace NexusForever.Game.Abstract.Spell
         bool KilledTarget { get; set; }
         CombatResult CombatResult { get; set; }
         DamageType DamageType { get; set; }
+        float ThreatMultiplier { get; set; }
     }
 }

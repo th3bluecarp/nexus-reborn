@@ -906,8 +906,15 @@ namespace NexusForever.Game.Entity
             if (!IsAlive || !attacker.IsAlive || attacker == this)
                 return;
 
-            // TODO: Calculate Threat properly
-            ThreatManager.UpdateThreat(attacker, (int)damageDescription.RawDamage);
+            // Spell4Effects carries the intended per-effect threat multiplier (for example the level-1 Engineer
+            // Zap damage is 2.0 and level-6 Particle Ejector is 1.35). Preserve zero-threat effects and clamp bad
+            // table/runtime values instead of silently treating every attack as ordinary raw-damage threat.
+            float threatMultiplier = float.IsFinite(damageDescription.ThreatMultiplier)
+                ? Math.Max(0f, damageDescription.ThreatMultiplier)
+                : 1f;
+            int threat = (int)Math.Min(Math.Round(damageDescription.RawDamage * threatMultiplier), int.MaxValue / 2d);
+            if (threat > 0)
+                ThreatManager.UpdateThreat(attacker, threat);
 
             Shield -= damageDescription.ShieldAbsorbAmount;
             ModifyHealth(damageDescription.AdjustedDamage, damageDescription.DamageType, attacker);

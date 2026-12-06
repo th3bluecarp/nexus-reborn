@@ -925,6 +925,7 @@ internal sealed partial class BotRunner
         {
             CompanionOptions { Role: CompanionRole.Tank } => Class.Engineer,
             CompanionOptions { Role: CompanionRole.Healer } => Class.Medic,
+            ReviewProofOptions => Class.Medic,
             _ => Class.Warrior
         };
         CharacterCreationEntry creation = RequireGameData().GetBotCharacterCreation(options.Start, options.Faction, characterClass);

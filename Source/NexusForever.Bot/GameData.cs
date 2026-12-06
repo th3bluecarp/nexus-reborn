@@ -2007,14 +2007,7 @@ internal sealed class BotGameData
             if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
                 return true;
 
-            uint[] proxySpells = effect.EffectType switch
-            {
-                SpellEffectType.Proxy => effect.TickTime > 0u ? [effect.DataBits01] : [effect.DataBits00],
-                SpellEffectType.ProxyLinearAE => [effect.DataBits00],
-                SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
-                    [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
-                _ => []
-            };
+            uint[] proxySpells = ProxySpellIds(effect);
             uint[] executable = proxySpells.Where(id => id != 0u && spells.GetEntry(id) is not null).ToArray();
             bool healingProxy = effect.EffectType == SpellEffectType.ProxyRandomExclusive
                 ? executable.Length > 0 && executable.All(id => SpellHasHealingEffect(id, new HashSet<uint>(visited)))
@@ -2031,9 +2024,44 @@ internal sealed class BotGameData
             : spell4Id.ToString();
 
     public bool IsTauntSpellBase(uint spell4BaseId)
-        => SpellEffects(spell4BaseId).Any(effect => effect.EffectType == SpellEffectType.ThreatModification
+        => spellsByBase.Value[spell4BaseId].Any(spell => SpellHasTauntEffect(spell.Id, []));
+
+    public float DamageThreatMultiplier(uint spell4BaseId)
+        => spellsByBase.Value[spell4BaseId]
+            .SelectMany(spell => SpellEffectTree(spell.Id, []))
+            .Where(effect => effect.EffectType is SpellEffectType.Damage or SpellEffectType.DistanceDependentDamage
+                or SpellEffectType.DistributedDamage)
+            .Select(effect => effect.ThreatMultiplier)
+            .DefaultIfEmpty(0f)
+            .Max();
+
+    private bool SpellHasTauntEffect(uint spell4Id, HashSet<uint> visited)
+        => SpellEffectTree(spell4Id, visited).Any(effect => effect.EffectType == SpellEffectType.ThreatModification
             && effect.DataBits00 == 5u
             && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ExplicitTarget));
+
+    private IEnumerable<Spell4EffectsEntry> SpellEffectTree(uint spell4Id, HashSet<uint> visited)
+    {
+        if (!visited.Add(spell4Id))
+            yield break;
+        foreach (Spell4EffectsEntry effect in effectsBySpell.Value[spell4Id])
+        {
+            yield return effect;
+            foreach (uint proxySpellId in ProxySpellIds(effect).Where(id => id != 0u && spells.GetEntry(id) is not null))
+                foreach (Spell4EffectsEntry descendant in SpellEffectTree(proxySpellId, visited))
+                    yield return descendant;
+        }
+    }
+
+    private static uint[] ProxySpellIds(Spell4EffectsEntry effect)
+        => effect.EffectType switch
+        {
+            SpellEffectType.Proxy => effect.TickTime > 0u ? [effect.DataBits01] : [effect.DataBits00],
+            SpellEffectType.ProxyLinearAE => [effect.DataBits00],
+            SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
+                [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
+            _ => []
+        };
 
     public IReadOnlyList<uint> Spell4IdsForBase(uint spell4BaseId)
         => spellsByBase.Value[spell4BaseId]
@@ -2052,14 +2080,11 @@ internal sealed class BotGameData
             .Select(entry => entry!)
             .Where(entry => healing
                 ? SpellHasHealingEffect(entry.Id, [])
-                : IsTauntSpellBase(entry.Spell4BaseIdBaseSpell))
+                : SpellHasTauntEffect(entry.Id, []))
             .Select(entry => (entry.Id, entry.Spell4BaseIdBaseSpell))
             .Distinct()
             .OrderBy(pair => pair.Id)
             .ToArray();
-
-    private IEnumerable<Spell4EffectsEntry> SpellEffects(uint spell4BaseId)
-        => spellsByBase.Value[spell4BaseId].SelectMany(spell => effectsBySpell.Value[spell.Id]);
 
     private static GameTable<T> Load<T>(string directory, string name) where T : class, new()
         => new(RequiredPath(directory, name));

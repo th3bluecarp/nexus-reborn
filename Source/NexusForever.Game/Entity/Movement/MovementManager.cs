@@ -275,20 +275,12 @@ namespace NexusForever.Game.Entity.Movement
             // controlling session. Headless bots need the accepted server position to distinguish real
             // progress from a refused/corrected outgoing prediction for their follower watchdog.
             bool includeOwner = ServerControl
-                || Owner is IPlayer player && IsGeneratedBotName(player.Name);
+                || Owner is IPlayer { IsManagedPartyBot: true };
             Owner.EnqueueToVisible(BuildNetworkEntityCommands(), includeOwner);
 
             IsDirty                    = false;
             timeCommandGroup.TimeReset = false;
         }
-
-        private static bool IsGeneratedBotName(string name)
-            => name.Length == 8
-                && name.StartsWith("Bot ", StringComparison.Ordinal)
-                && char.IsAsciiDigit(name[4])
-                && char.IsAsciiDigit(name[5])
-                && char.IsAsciiDigit(name[6])
-                && char.IsAsciiDigit(name[7]);
 
         /// <summary>
         /// Process incoming entity commands from client.

@@ -9,7 +9,15 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
 {
     public class PlayerStatUpdatedHandler : IHandleMessages<PlayerStatUpdatedMessage>
     {
-        private static readonly ConcurrentDictionary<Identity, SemaphoreSlim> statUpdateLocks = [];
+        private sealed class StatUpdateLock
+        {
+            public readonly object Gate = new();
+            public readonly SemaphoreSlim Semaphore = new(1, 1);
+            public int Users;
+            public bool Retired;
+        }
+
+        private static readonly ConcurrentDictionary<Identity, StatUpdateLock> statUpdateLocks = [];
 
         #region Dependency Injection
 
@@ -32,8 +40,8 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
                 return;
 
             Identity identity = message.Identity.ToGroupIdentity();
-            SemaphoreSlim statUpdateLock = statUpdateLocks.GetOrAdd(identity, _ => new SemaphoreSlim(1, 1));
-            await statUpdateLock.WaitAsync();
+            StatUpdateLock statUpdateLock = ReserveLock(identity);
+            await statUpdateLock.Semaphore.WaitAsync();
             try
             {
                 // Login publishes several stat changes concurrently. Scoped handlers can otherwise all
@@ -48,7 +56,38 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
             }
             finally
             {
-                statUpdateLock.Release();
+                statUpdateLock.Semaphore.Release();
+                ReleaseLock(identity, statUpdateLock);
+            }
+        }
+
+        private static StatUpdateLock ReserveLock(Identity identity)
+        {
+            while (true)
+            {
+                StatUpdateLock entry = statUpdateLocks.GetOrAdd(identity, _ => new StatUpdateLock());
+                lock (entry.Gate)
+                {
+                    if (entry.Retired)
+                        continue;
+                    entry.Users++;
+                    return entry;
+                }
+            }
+        }
+
+        private static void ReleaseLock(Identity identity, StatUpdateLock entry)
+        {
+            lock (entry.Gate)
+            {
+                entry.Users--;
+                if (entry.Users != 0)
+                    return;
+
+                entry.Retired = true;
+                ((ICollection<KeyValuePair<Identity, StatUpdateLock>>)statUpdateLocks)
+                    .Remove(new KeyValuePair<Identity, StatUpdateLock>(identity, entry));
+                entry.Semaphore.Dispose();
             }
         }
 

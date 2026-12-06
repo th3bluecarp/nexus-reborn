@@ -35,6 +35,7 @@ internal sealed record LeaderStandinOptions(
     uint CreatureId,
     bool SummonCommand,
     bool RequireHeal,
+    bool RequireTank,
     bool MovementProof) : IPartyModeOptions;
 
 internal sealed record PartyObserverOptions(
@@ -42,6 +43,12 @@ internal sealed record PartyObserverOptions(
     string Leader,
     int AccountSuffix,
     int DurationSeconds) : IPartyModeOptions;
+
+internal sealed record ReviewProofOptions(
+    RunOptions Run,
+    ushort WorldId,
+    Vector3 Position,
+    uint CreatureId) : IPartyModeOptions;
 
 internal sealed record RunOptions(
     IReadOnlyList<ushort> QuestIds,
@@ -133,8 +140,9 @@ internal static class CliOptions
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
           NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--events 0|1] [--event <id>] [--level <1..50>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
           NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
-          NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--require-heal 0|1] [--movement-proof 0|1] [--faction exile|dominion] <connection options from run>
+          NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--require-heal 0|1] [--require-tank 0|1] [--movement-proof 0|1] [--faction exile|dominion] <connection options from run>
           NexusForever.Bot party-observer --leader <two-word-name> [--account-suffix <n>] [--duration-seconds 60] [--faction exile|dominion] <connection options from run>
+          NexusForever.Bot review-proof --world-id <id> --x <x> --y <y> --z <z> --creature <id> [--faction exile|dominion] <connection options from run>
 
         Party character names must contain two words (for example, "Party Lead"); character creation refuses a one-word name.
         Leader stand-in mode defaults to --max-minutes 12; companion mode keeps its long-running 720-minute default.
@@ -167,6 +175,7 @@ internal static class CliOptions
             "companion" => ParseCompanion(values),
             "leader-standin" => ParseLeaderStandin(values),
             "party-observer" => ParsePartyObserver(values),
+            "review-proof" => ParseReviewProof(values),
             _ => throw new ArgumentException(Usage)
         };
     }
@@ -233,8 +242,17 @@ internal static class CliOptions
             true when movementProofValue is "0" or "false" => false,
             _ => throw new ArgumentException("--movement-proof must be 0 or 1.")
         };
-        RunOptions run = ParsePartyRun(values, 12, "world-id", "x", "y", "z", "level", "companions", "kills", "creature", "summon-command", "require-heal", "movement-proof");
-        return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId, summonCommand, requireHeal, movementProof);
+        bool requireTank = values.TryGetValue("require-tank", out string? requireTankValue) switch
+        {
+            false => false,
+            true when requireTankValue is "1" or "true" => true,
+            true when requireTankValue is "0" or "false" => false,
+            _ => throw new ArgumentException("--require-tank must be 0 or 1.")
+        };
+        if (requireTank && !requireHeal)
+            throw new ArgumentException("--require-tank 1 requires --require-heal 1 so the tank can be observed through a heal.");
+        RunOptions run = ParsePartyRun(values, 12, "world-id", "x", "y", "z", "level", "companions", "kills", "creature", "summon-command", "require-heal", "require-tank", "movement-proof");
+        return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId, summonCommand, requireHeal, requireTank, movementProof);
     }
 
     private static PartyObserverOptions ParsePartyObserver(Dictionary<string, string> values)
@@ -248,6 +266,20 @@ internal static class CliOptions
         RunOptions run = ParsePartyRun(values, 5, "leader", "account-suffix", "duration-seconds");
         run = run with { Email = ApplyAccountSuffix(run.Email, suffix) };
         return new PartyObserverOptions(run, leader, suffix, durationSeconds);
+    }
+
+    private static ReviewProofOptions ParseReviewProof(Dictionary<string, string> values)
+    {
+        if (!ushort.TryParse(Required(values, "world-id"), out ushort worldId) || worldId == 0)
+            throw new ArgumentException("--world-id must be a positive 16-bit integer.");
+        if (!float.TryParse(Required(values, "x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+            || !float.TryParse(Required(values, "y"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y)
+            || !float.TryParse(Required(values, "z"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+            throw new ArgumentException("--x, --y and --z must be invariant-culture numbers.");
+        if (!uint.TryParse(Required(values, "creature"), out uint creatureId) || creatureId == 0)
+            throw new ArgumentException("--creature must be positive.");
+        RunOptions run = ParsePartyRun(values, 4, "world-id", "x", "y", "z", "creature");
+        return new ReviewProofOptions(run, worldId, new Vector3(x, y, z), creatureId);
     }
 
     private static RunOptions ParsePartyRun(Dictionary<string, string> values, int defaultMaxMinutes, params string[] modeKeys)

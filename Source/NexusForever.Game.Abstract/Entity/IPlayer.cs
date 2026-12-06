@@ -27,6 +27,9 @@ namespace NexusForever.Game.Abstract.Entity
     {
         IAccount Account { get; }
 
+        /// <summary>True only for an authenticated account in the configured local party-bot account family.</summary>
+        bool IsManagedPartyBot { get; set; }
+
         Identity Identity { get; }
         ulong CharacterId { get; }
         string Name { get; }
