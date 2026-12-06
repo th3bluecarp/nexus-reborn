@@ -1677,15 +1677,18 @@ internal sealed partial class BotRunner
             throw new BotFailureException($"focused review proof teleport completed in world {currentWorldId}, {distance:0.0} m from requested position");
 
         TrackedEntity? hostile = null;
-        DateTimeOffset targetDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
-        while (hostile is null && DateTimeOffset.UtcNow < targetDeadline)
+        if (proof.Finding is 1 or 2)
         {
-            hostile = entities.FindNearestVisibleNonPlayer(new HashSet<uint> { proof.CreatureId }, lastPosition, 100f);
+            DateTimeOffset targetDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
+            while (hostile is null && DateTimeOffset.UtcNow < targetDeadline)
+            {
+                hostile = entities.FindNearestVisibleNonPlayer(new HashSet<uint> { proof.CreatureId }, lastPosition, 100f);
+                if (hostile is null)
+                    await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            }
             if (hostile is null)
-                await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+                throw new BotFailureException($"finding {proof.Finding} proof creature {proof.CreatureId} was not visible within 100 m");
         }
-        if (hostile is null)
-            throw new BotFailureException($"focused review proof creature {proof.CreatureId} was not visible within 100 m");
 
         const uint selfSpellBase = 25595u; // Field Probes
         const uint selfSpell4 = 41398u;
@@ -1695,73 +1698,81 @@ internal sealed partial class BotRunner
         const uint proxyTargetSpell4 = 16579u;
         const uint selfMechanicProxyChildSpell4 = 16583u;
         const uint hotSpell4 = 49802u;
-        foreach (uint spellBase in new[] { selfSpellBase, healSpellBase, proxyTargetSpellBase })
+        uint[] requiredSpellBases = proof.Finding switch
+        {
+            1 => [healSpellBase],
+            2 => [selfSpellBase, proxyTargetSpellBase],
+            _ => []
+        };
+        foreach (uint spellBase in requiredSpellBases)
         {
             if (partyKnownSpellBases.Contains(spellBase))
                 continue;
             await SendCheatAsync($"!spell add {spellBase}", cancellationToken);
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
-        if (!partyKnownSpellBases.Contains(selfSpellBase)
-            || !partyKnownSpellBases.Contains(healSpellBase)
-            || !partyKnownSpellBases.Contains(proxyTargetSpellBase))
-            throw new BotFailureException("focused review proof could not learn its target-safety spells");
+        if (requiredSpellBases.Any(spellBase => !partyKnownSpellBases.Contains(spellBase)))
+            throw new BotFailureException($"finding {proof.Finding} proof could not learn its required spells");
 
-        uint[] actionSet = [selfSpellBase, healSpellBase, proxyTargetSpellBase, 0u, 0u, 0u, 0u, 0u];
+        uint[] actionSet = [.. requiredSpellBases, .. Enumerable.Repeat(0u, 8 - requiredSpellBases.Length)];
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientRequestActionSetChanges,
             PacketCodec.ClientPartyActionSet(activeActionSet, actionSet), cancellationToken);
         await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
-        ushort selfBag = FindAbilityBag(selfSpellBase);
-        ushort healBag = FindAbilityBag(healSpellBase);
-        ushort proxyTargetBag = FindAbilityBag(proxyTargetSpellBase);
 
-        log.Info($"TARGET SAFETY PROOF: hostile selected guid={hostile.Guid}, creature={proof.CreatureId}; casting self-only Field Probes and heal Mind Over Body with that hostile id");
-        FocusedCastObservation self = await ObserveFocusedCastAsync(selfBag, selfSpell4, hostile.Guid, TimeSpan.FromSeconds(4), cancellationToken);
-        SpellCastStart? selfProxy = self.Starts.FirstOrDefault(start => start.Spell4Id is 41404u or 55046u);
-        bool selfPass = self.Root.PrimaryTargetId == playerGuid
-            && selfProxy is { PrimaryTargetId: var selfProxyTarget } && selfProxyTarget == playerGuid
-            && self.Starts.All(start => start.PrimaryTargetId != hostile.Guid)
-            && self.Results.All(result => result.TargetId != hostile.Guid);
-        if (!selfPass)
-            throw new BotFailureException($"TARGET SAFETY PROOF FAIL self-only: rootTarget={self.Root.PrimaryTargetId}, proxyTarget={selfProxy?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}");
-        log.Info($"TARGET SAFETY SELF PASS: Field Probes root target={self.Root.PrimaryTargetId}, proxy Spell4 {selfProxy!.Spell4Id} target={selfProxy.PrimaryTargetId}, hostile={hostile.Guid}, hostile effects=0");
-
-        uint hostileHealthBefore = hostile.Health ?? 0u;
-        FocusedCastObservation heal = await ObserveFocusedCastAsync(healBag, healSpell4, hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
-        uint hostileHealthAfter = entities.Get(hostile.Guid)?.Health ?? hostileHealthBefore;
-        int hostileHealResults = heal.Results.Count(result => result.TargetId == hostile.Guid
-            && result.DamageType is DamageType.Heal or DamageType.HealShields);
-        if (hostileHealResults != 0 || hostileHealthAfter > hostileHealthBefore)
-            throw new BotFailureException($"TARGET SAFETY PROOF FAIL heal: hostile heal results={hostileHealResults}, health {hostileHealthBefore}->{hostileHealthAfter}");
-        log.Info($"TARGET SAFETY HEAL PASS: Mind Over Body hostile target={hostile.Guid}, hostile heal effects={hostileHealResults}, hostile health={hostileHealthBefore}->{hostileHealthAfter}");
-
-        if (hostile.Position is not Vector3 hostilePosition)
-            throw new BotFailureException("TARGET SAFETY PROOF FAIL proxy: hostile has no visible position");
-        if (Vector3.Distance(lastPosition, hostilePosition) > 6f)
+        if (proof.Finding == 1)
         {
-            Vector3 away = lastPosition - hostilePosition;
-            away.Y = 0f;
-            if (away.LengthSquared() < 0.01f)
-                away = Vector3.UnitX;
-            Vector3 nearby = hostilePosition + Vector3.Normalize(away) * 5f;
-            nearby.Y = hostilePosition.Y;
-            // TeleportCommand(Vector3) intentionally adds two metres on X/Z. Use the compensating helper so the
-            // server position really is within this parent's strict 7.5 m range before testing proxy inheritance.
-            await TeleportToWorldPositionAsync(nearby, proof.WorldId, cancellationToken);
-            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            ushort healBag = FindAbilityBag(healSpellBase);
+            uint hostileHealthBefore = hostile!.Health ?? 0u;
+            FocusedCastObservation heal = await ObserveFocusedCastAsync(healBag, healSpell4, hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
+            uint hostileHealthAfter = entities.Get(hostile.Guid)?.Health ?? hostileHealthBefore;
+            int hostileHealResults = heal.Results.Count(result => result.TargetId == hostile.Guid
+                && result.DamageType is DamageType.Heal or DamageType.HealShields);
+            if (hostileHealResults != 0 || hostileHealthAfter > hostileHealthBefore)
+                throw new BotFailureException($"TARGET SAFETY PROOF FAIL heal: hostile heal results={hostileHealResults}, health {hostileHealthBefore}->{hostileHealthAfter}");
+            log.Info($"FINDING 1 PASS: Mind Over Body hostile target={hostile.Guid}, hostile heal effects={hostileHealResults}, hostile health={hostileHealthBefore}->{hostileHealthAfter}");
+            return;
         }
-        FocusedCastObservation proxyObservation = await ObserveFocusedCastAsync(proxyTargetBag, proxyTargetSpell4,
-            hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
-        SpellCastStart? selfMechanicChild = proxyObservation.Starts.FirstOrDefault(start => start.Spell4Id == selfMechanicProxyChildSpell4);
-        List<uint>? childTargets = null;
-        if (selfMechanicChild is not null)
-            proxyObservation.TargetIdsByServerId.TryGetValue(selfMechanicChild.ServerUniqueId, out childTargets);
-        IReadOnlyList<uint> proxyChildTargets = childTargets ?? [];
-        if (selfMechanicChild?.PrimaryTargetId != hostile.Guid
-            || proxyChildTargets.Count == 0
-            || proxyChildTargets.Any(targetId => targetId != hostile.Guid))
-            throw new BotFailureException($"TARGET SAFETY PROOF FAIL proxy: childTarget={selfMechanicChild?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}, child ServerSpellGo targets=[{string.Join(",", proxyChildTargets)}]");
-        log.Info($"TARGET SAFETY PROXY PASS: root Spell4 {proxyTargetSpell4} target={proxyObservation.Root.PrimaryTargetId}; Self-mechanic proxy child Spell4 {selfMechanicProxyChildSpell4} target={selfMechanicChild.PrimaryTargetId}, ServerSpellGo target={hostile.Guid}, caster={playerGuid}");
+
+        if (proof.Finding == 2)
+        {
+            ushort selfBag = FindAbilityBag(selfSpellBase);
+            ushort proxyTargetBag = FindAbilityBag(proxyTargetSpellBase);
+            FocusedCastObservation self = await ObserveFocusedCastAsync(selfBag, selfSpell4, hostile!.Guid, TimeSpan.FromSeconds(4), cancellationToken);
+            SpellCastStart? selfProxy = self.Starts.FirstOrDefault(start => start.Spell4Id is 41404u or 55046u);
+            bool selfPass = self.Root.PrimaryTargetId == playerGuid
+                && selfProxy is { PrimaryTargetId: var selfProxyTarget } && selfProxyTarget == playerGuid
+                && self.Starts.All(start => start.PrimaryTargetId != hostile.Guid)
+                && self.Results.All(result => result.TargetId != hostile.Guid);
+            if (!selfPass)
+                throw new BotFailureException($"TARGET SAFETY PROOF FAIL self-only: rootTarget={self.Root.PrimaryTargetId}, proxyTarget={selfProxy?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}");
+
+            if (hostile.Position is not Vector3 hostilePosition)
+                throw new BotFailureException("TARGET SAFETY PROOF FAIL proxy: hostile has no visible position");
+            if (Vector3.Distance(lastPosition, hostilePosition) > 6f)
+            {
+                Vector3 away = lastPosition - hostilePosition;
+                away.Y = 0f;
+                if (away.LengthSquared() < 0.01f)
+                    away = Vector3.UnitX;
+                Vector3 nearby = hostilePosition + Vector3.Normalize(away) * 5f;
+                nearby.Y = hostilePosition.Y;
+                await TeleportToWorldPositionAsync(nearby, proof.WorldId, cancellationToken);
+                await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+            FocusedCastObservation proxyObservation = await ObserveFocusedCastAsync(proxyTargetBag, proxyTargetSpell4,
+                hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
+            SpellCastStart? selfMechanicChild = proxyObservation.Starts.FirstOrDefault(start => start.Spell4Id == selfMechanicProxyChildSpell4);
+            List<uint>? childTargets = null;
+            if (selfMechanicChild is not null)
+                proxyObservation.TargetIdsByServerId.TryGetValue(selfMechanicChild.ServerUniqueId, out childTargets);
+            IReadOnlyList<uint> proxyChildTargets = childTargets ?? [];
+            if (selfMechanicChild?.PrimaryTargetId != hostile.Guid
+                || proxyChildTargets.Count == 0
+                || proxyChildTargets.Any(targetId => targetId != hostile.Guid))
+                throw new BotFailureException($"TARGET SAFETY PROOF FAIL proxy: childTarget={selfMechanicChild?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}, child ServerSpellGo targets=[{string.Join(",", proxyChildTargets)}]");
+            log.Info($"FINDING 2 PASS: Self root stayed on caster {playerGuid}; proxy child Spell4 {selfMechanicProxyChildSpell4} and ServerSpellGo stayed on hostile {hostile.Guid}");
+            return;
+        }
 
         // This real, instant spell owns a six-second periodic heal effect, but its deprecated action-bar row has a
         // gameplay prerequisite for Warrior Overdrive (Prerequisite 19750, active Spell4 42908). Establish that
@@ -1782,6 +1793,7 @@ internal sealed partial class BotRunner
 
         await ProvePeriodicProxyAsync(35605u, 35794u, 32, TimeSpan.FromSeconds(12), "Water Twister parent ChannelMaxTime=8000ms, proxy duration=0, tick=250ms", cancellationToken);
         await ProvePeriodicProxyAsync(42439u, 42436u, 4, TimeSpan.FromSeconds(4), "Blight Grasp proxy duration=1000ms, tick=250ms", cancellationToken);
+        log.Info("FINDING 3 PASS: HoT recast completed and both periodic proxy schedules were finite");
     }
 
     private ushort FindAbilityBag(uint spellBase)

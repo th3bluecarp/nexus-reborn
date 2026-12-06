@@ -48,7 +48,8 @@ internal sealed record ReviewProofOptions(
     RunOptions Run,
     ushort WorldId,
     Vector3 Position,
-    uint CreatureId) : IPartyModeOptions;
+    uint CreatureId,
+    int Finding) : IPartyModeOptions;
 
 internal sealed record RunOptions(
     IReadOnlyList<ushort> QuestIds,
@@ -142,7 +143,7 @@ internal static class CliOptions
           NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
           NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--require-heal 0|1] [--require-tank 0|1] [--movement-proof 0|1] [--faction exile|dominion] <connection options from run>
           NexusForever.Bot party-observer --leader <two-word-name> [--account-suffix <n>] [--duration-seconds 60] [--faction exile|dominion] <connection options from run>
-          NexusForever.Bot review-proof --world-id <id> --x <x> --y <y> --z <z> --creature <id> [--faction exile|dominion] <connection options from run>
+          NexusForever.Bot review-proof --finding <1|2|3> --world-id <id> --x <x> --y <y> --z <z> --creature <id> [--faction exile|dominion] <connection options from run>
 
         Party character names must contain two words (for example, "Party Lead"); character creation refuses a one-word name.
         Leader stand-in mode defaults to --max-minutes 12; companion mode keeps its long-running 720-minute default.
@@ -278,8 +279,10 @@ internal static class CliOptions
             throw new ArgumentException("--x, --y and --z must be invariant-culture numbers.");
         if (!uint.TryParse(Required(values, "creature"), out uint creatureId) || creatureId == 0)
             throw new ArgumentException("--creature must be positive.");
-        RunOptions run = ParsePartyRun(values, 4, "world-id", "x", "y", "z", "creature");
-        return new ReviewProofOptions(run, worldId, new Vector3(x, y, z), creatureId);
+        if (!int.TryParse(Required(values, "finding"), out int finding) || finding is < 1 or > 3)
+            throw new ArgumentException("--finding must be 1, 2 or 3.");
+        RunOptions run = ParsePartyRun(values, 4, "finding", "world-id", "x", "y", "z", "creature");
+        return new ReviewProofOptions(run, worldId, new Vector3(x, y, z), creatureId, finding);
     }
 
     private static RunOptions ParsePartyRun(Dictionary<string, string> values, int defaultMaxMinutes, params string[] modeKeys)
