@@ -35,34 +35,37 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Group
 
         public async Task Handle(GroupMemberRequestMessage message)
         {
-            IExecutionStrategy strategy = _context.Database.CreateExecutionStrategy();
-            await strategy.ExecuteAsync(async () =>
+            await GroupMutationLock.ExecuteAsync(async () =>
             {
-                await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync();
-
-                (GroupInviteResult result, bool isRequest) = await Request(message);
-                if (isRequest)
+                IExecutionStrategy strategy = _context.Database.CreateExecutionStrategy();
+                await strategy.ExecuteAsync(async () =>
                 {
-                    await _messagePublisher.PublishAsync(new GroupMemberRequestResultMessage
-                    {
-                        Recipient = message.Requester,
-                        Target    = message.Requestee,
-                        Result    = result,
-                        Type      = GroupRequestType.Request
-                    });
-                }
-                else
-                {
-                    await _messagePublisher.PublishAsync(new GroupPlayerInviteResultMessage
-                    {
-                        Recipient = message.Requester,
-                        Target    = message.Requestee,
-                        Result    = result
-                    });
-                }
+                    await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync();
 
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
+                    (GroupInviteResult result, bool isRequest) = await Request(message);
+                    if (isRequest)
+                    {
+                        await _messagePublisher.PublishAsync(new GroupMemberRequestResultMessage
+                        {
+                            Recipient = message.Requester,
+                            Target    = message.Requestee,
+                            Result    = result,
+                            Type      = GroupRequestType.Request
+                        });
+                    }
+                    else
+                    {
+                        await _messagePublisher.PublishAsync(new GroupPlayerInviteResultMessage
+                        {
+                            Recipient = message.Requester,
+                            Target    = message.Requestee,
+                            Result    = result
+                        });
+                    }
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                });
             });
         }
 

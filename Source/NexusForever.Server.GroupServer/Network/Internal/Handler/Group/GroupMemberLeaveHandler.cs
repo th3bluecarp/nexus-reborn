@@ -29,16 +29,19 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Group
 
         public async Task Handle(GroupMemberLeaveMessage message)
         {
-            GroupActionResult result = await HandleRemoveMemberAsync(message);
-            await _messagePublisher.PublishAsync(new GroupActionResultMessage
+            await GroupMutationLock.ExecuteAsync(async () =>
             {
-                GroupId   = message.GroupId,
-                Recipient = message.Identity,
-                Target    = message.Identity,
-                Result    = result,
-            });
+                GroupActionResult result = await HandleRemoveMemberAsync(message);
+                await _messagePublisher.PublishAsync(new GroupActionResultMessage
+                {
+                    GroupId   = message.GroupId,
+                    Recipient = message.Identity,
+                    Target    = message.Identity,
+                    Result    = result,
+                });
 
-            await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync();
+            });
         }
 
         private async Task<GroupActionResult> HandleRemoveMemberAsync(GroupMemberLeaveMessage message)
