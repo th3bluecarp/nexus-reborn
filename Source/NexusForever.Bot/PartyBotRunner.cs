@@ -1519,7 +1519,19 @@ internal sealed partial class BotRunner
         }
 
         if (standin.MovementProof)
+        {
+            // The movement-stop marker releases the companions' movement-proof combat suppression. Establish the
+            // tank/healer proof hold before the course so they cannot acquire and taunt a nearby creature in the
+            // short interval between movement-stop and the injury-phase setup below.
+            if (standin.RequireHeal && standin.RequireTank)
+            {
+                await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                    PacketCodec.ClientPartyChat("tank-proof-all-hold", chatMessageId++), cancellationToken);
+                await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+                log.Info("tank/heal proof pre-hold established before movement course");
+            }
             await RunLeaderMovementProofCourseAsync(cancellationToken);
+        }
 
         if (standin.RequireHeal)
         {
@@ -1733,7 +1745,9 @@ internal sealed partial class BotRunner
                 away = Vector3.UnitX;
             Vector3 nearby = hostilePosition + Vector3.Normalize(away) * 5f;
             nearby.Y = hostilePosition.Y;
-            await SendTeleportAsync(PacketCodec.TeleportCommand(nearby), includeWorld: false, cancellationToken);
+            // TeleportCommand(Vector3) intentionally adds two metres on X/Z. Use the compensating helper so the
+            // server position really is within this parent's strict 7.5 m range before testing proxy inheritance.
+            await TeleportToWorldPositionAsync(nearby, proof.WorldId, cancellationToken);
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
         FocusedCastObservation proxyObservation = await ObserveFocusedCastAsync(proxyTargetBag, proxyTargetSpell4,
