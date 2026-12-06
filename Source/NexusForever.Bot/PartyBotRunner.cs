@@ -26,6 +26,7 @@ internal sealed partial class BotRunner
     private readonly Queue<uint> partyEngagements = [];
     private readonly HashSet<uint> partyQueuedEngagements = [];
     private readonly HashSet<uint> partyKnownSpellBases = [];
+    private readonly HashSet<uint> partyRoleSpellBases = [];
     private readonly HashSet<ulong> partyExpectedGroupLeaves = [];
     private ulong partyGroupId;
     private PartyIdentity? partyLeaderIdentity;
@@ -775,13 +776,26 @@ internal sealed partial class BotRunner
 
     private (ulong CharacterId, uint UnitGuid)? FindWeakestInjuredMember()
     {
-        var candidates = partyStats.Values
-            .Where(stat => stat.MaxHealth > 0f)
-            .Select(stat => (CharacterId: stat.Identity.CharacterId, Ratio: stat.Health / stat.MaxHealth))
-            .ToList();
-        if (currentHealth is uint health && currentMaxHealth is uint max && max > 0u
-            && candidates.All(candidate => candidate.CharacterId != characterId))
-            candidates.Add((characterId, (float)health / max));
+        var candidates = new List<(ulong CharacterId, float Ratio)>();
+        foreach (ulong memberId in partyMembers.Keys.Append(characterId).Distinct())
+        {
+            if (memberId == characterId && currentHealth is uint ownHealth && currentMaxHealth is uint ownMax && ownMax > 0u)
+            {
+                candidates.Add((memberId, (float)ownHealth / ownMax));
+                continue;
+            }
+
+            // Entity health updates are the freshest server view while a group member is visible. Group stat
+            // packets remain the fallback for members outside the companion's interest set.
+            TrackedEntity? player = entities.FindPlayer(memberId);
+            if (player?.Health is uint visibleHealth && player.MaxHealth is uint visibleMax && visibleMax > 0u)
+            {
+                candidates.Add((memberId, (float)visibleHealth / visibleMax));
+                continue;
+            }
+            if (partyStats.TryGetValue(memberId, out PartyMemberStat? stat) && stat.MaxHealth > 0f)
+                candidates.Add((memberId, stat.Health / stat.MaxHealth));
+        }
 
         ulong leaderId = partyLeaderIdentity?.CharacterId ?? characterId;
         foreach ((ulong memberId, float ratio) in candidates
@@ -823,7 +837,7 @@ internal sealed partial class BotRunner
         BotGameData data = RequireGameData();
         IEnumerable<ActionSetSlot> selected;
         if (healing)
-            selected = slots.Where(slot => data.IsHealingSpellBase(slot.ObjectId));
+            selected = slots.Where(slot => partyRoleSpellBases.Contains(slot.ObjectId));
         else if (role == CompanionRole.Tank && preferTaunt)
             selected = slots.Where(slot => data.IsTauntSpellBase(slot.ObjectId))
                 .Concat(slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId)));
@@ -848,7 +862,7 @@ internal sealed partial class BotRunner
         uint[] ordered = current.Concat(partyKnownSpellBases.Order())
             .Distinct()
             .ToArray();
-        uint[] heals = ordered.Where(data.IsHealingSpellBase).Take(3).ToArray();
+        uint[] heals = ordered.Where(partyRoleSpellBases.Contains).Take(3).ToArray();
         uint[] taunts = ordered.Where(data.IsTauntSpellBase).Take(2).ToArray();
         uint[] attacks = ordered.Where(id => !data.IsHealingSpellBase(id) && !data.IsTauntSpellBase(id)).ToArray();
         uint[] wanted = role switch
@@ -887,6 +901,7 @@ internal sealed partial class BotRunner
         bool healing = role == CompanionRole.Healer;
         IReadOnlyList<(uint Spell4Id, uint Spell4BaseId)> candidates = RequireGameData()
             .RoleAbilitiesAvailableAtLevel(characterClass, currentLevel, healing);
+        partyRoleSpellBases.UnionWith(candidates.Select(candidate => candidate.Spell4BaseId));
         if (candidates.Count == 0)
         {
             log.Info($"{role.ToString().ToLowerInvariant()} role setup: SpellLevel/Spell4 tables contain no qualifying {(healing ? "Heal/HealShields" : "explicit-target mode-5 ThreatModification")} ability for {characterClass} at level {currentLevel}");

@@ -1990,8 +1990,34 @@ internal sealed class BotGameData
         => spells.GetEntry(spellId)?.SpellCoolDown ?? 0u;
 
     public bool IsHealingSpellBase(uint spell4BaseId)
-        => SpellEffects(spell4BaseId).Any(effect =>
-            effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields);
+    {
+        var visited = new HashSet<uint>();
+        return spellsByBase.Value[spell4BaseId].Any(spell => SpellHasHealingEffect(spell.Id, visited));
+    }
+
+    private bool SpellHasHealingEffect(uint spell4Id, HashSet<uint> visited)
+    {
+        if (!visited.Add(spell4Id))
+            return false;
+        foreach (Spell4EffectsEntry effect in effectsBySpell.Value[spell4Id])
+        {
+            if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
+                return true;
+
+            IEnumerable<uint> proxySpells = effect.EffectType switch
+            {
+                SpellEffectType.Proxy => [effect.DataBits00, effect.DataBits01],
+                SpellEffectType.ProxyLinearAE => [effect.DataBits00],
+                SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
+                    [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
+                _ => []
+            };
+            if (proxySpells.Where(id => id != 0u && spells.GetEntry(id) is not null)
+                .Any(id => SpellHasHealingEffect(id, visited)))
+                return true;
+        }
+        return false;
+    }
 
     public string DescribeSpell(uint spell4Id)
         => spells.GetEntry(spell4Id) is Spell4Entry spell
