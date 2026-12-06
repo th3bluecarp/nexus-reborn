@@ -23,7 +23,14 @@ internal sealed record RealmInfo(uint AccountId, byte[] SessionKey, ushort Port,
 internal sealed record CharacterCreateResult(ulong CharacterId, uint WorldId, byte Result);
 internal sealed record QuestStateUpdate(ushort QuestId, QuestState State, uint QuestObjectiveId);
 internal sealed record QuestObjectiveUpdate(ushort QuestId, uint Index, uint Completed);
-internal sealed record SpellCastStart(uint ServerUniqueId, uint CasterId, uint PrimaryTargetId, uint? ClientUniqueId, uint Spell4Id = 0u);
+internal sealed record SpellCastStart(
+    uint ServerUniqueId,
+    uint CasterId,
+    uint PrimaryTargetId,
+    uint? ClientUniqueId,
+    uint Spell4Id = 0u,
+    uint RootSpell4Id = 0u,
+    uint ParentSpell4Id = 0u);
 /// <summary>One damage or heal result in a ServerSpellGo: what one spell effect did to one target.</summary>
 internal sealed record SpellGoResult(
     uint TargetId,
@@ -438,6 +445,13 @@ internal static class PacketCodec
         writer.Write(true);
     });
 
+    public static byte[] ClientSpellStopCast(uint serverUniqueId) => Write(writer =>
+    {
+        writer.Write(serverUniqueId);
+        writer.Write(CastResult.SpellCancelled, 9u);
+        writer.Write(true);
+    });
+
     public static uint ParseAuthDenied(byte[] body) => Read(body, reader => reader.ReadUInt());
 
     public static RealmInfo ParseRealmInfo(byte[] body) => Read(body, reader =>
@@ -524,12 +538,12 @@ internal static class PacketCodec
     {
         uint serverUniqueId = reader.ReadUInt();
         uint spell4Id = reader.ReadUInt(18);
-        _ = reader.ReadUInt(18);
-        _ = reader.ReadUInt(18);
+        uint rootSpell4Id = reader.ReadUInt(18);
+        uint parentSpell4Id = reader.ReadUInt(18);
         uint casterId = reader.ReadUInt();
         _ = reader.ReadUShort();
         uint primaryTargetId = reader.ReadUInt();
-        return new SpellCastStart(serverUniqueId, casterId, primaryTargetId, null, spell4Id);
+        return new SpellCastStart(serverUniqueId, casterId, primaryTargetId, null, spell4Id, rootSpell4Id, parentSpell4Id);
     });
 
     /// <summary>

@@ -1995,6 +1995,9 @@ internal sealed class BotGameData
         return spellsByBase.Value[spell4BaseId].Any(spell => SpellHasHealingEffect(spell.Id, visited));
     }
 
+    public bool IsHealingSpell(uint spell4Id)
+        => SpellHasHealingEffect(spell4Id, []);
+
     private bool SpellHasHealingEffect(uint spell4Id, HashSet<uint> visited)
     {
         if (!visited.Add(spell4Id))

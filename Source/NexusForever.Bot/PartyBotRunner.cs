@@ -41,6 +41,12 @@ internal sealed partial class BotRunner
     private int partySlotCursor;
     private uint? partyLeaderTarget;
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
+    private SpellCastStart? partyLastOwnSpellStart;
+    private SpellCastResult? partyLastCastResult;
+    private uint? partyActiveCastServerId;
+    private uint partyActiveCastSpellId;
+    private int partyConsecutiveHealFailures;
+    private DateTimeOffset partyNextHealAttempt = DateTimeOffset.MinValue;
     private (uint Before, uint After, DateTimeOffset At)? partySelfHealthRise;
     private bool partyHealProofLogged;
     private bool partyHealProofMode;
@@ -840,9 +846,12 @@ internal sealed partial class BotRunner
     {
         if (role == CompanionRole.Healer
             && FindWeakestInjuredMember() is (ulong injuredCharacterId, uint unitGuid)
+            && (partyHealProofMode || DateTimeOffset.UtcNow >= partyNextHealAttempt)
             && PartySlots(role, healing: true).Length > 0)
         {
             await StopPartyMovementAsync(cancellationToken);
+            if (!await PreparePartyCastForHealAsync(cancellationToken))
+                return;
             await CastPartySlotAsync(role, unitGuid, injuredCharacterId, healing: true, cancellationToken);
             return;
         }
@@ -982,15 +991,72 @@ internal sealed partial class BotRunner
             return;
         ushort slot = preferTaunt ? slots[0] : slots[partySlotCursor++ % slots.Length];
         partyLastHeal = null;
+        partyLastOwnSpellStart = null;
+        partyLastCastResult = null;
         uint unique = spellCastId++;
+        uint spellBase = actionSetSpellSlots.GetValueOrDefault(activeActionSet, [])
+            .FirstOrDefault(candidate => candidate.BagIndex == slot)?.ObjectId ?? 0u;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
             PacketCodec.ClientCastSpell(unique, slot, targetGuid), cancellationToken);
-        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(900), cancellationToken);
-        if (healing && partyLastHeal is { } heal && (healingCharacterId == 0 || heal.Target == healingCharacterId))
+        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 1600 : 900), cancellationToken);
+        string purpose = healing ? "heal" : preferTaunt ? "taunt" : "damage";
+        if (partyLastCastResult is SpellCastResult refusal)
+            log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={refusal.Spell4Id}, result={refusal.Result}");
+        else if (partyLastOwnSpellStart is SpellCastStart accepted)
+            log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={accepted.Spell4Id}, server-cast={accepted.ServerUniqueId}, result=started");
+        else
+            log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, result=no-start-or-refusal-observed");
+        bool healedExpectedTarget = healing && partyLastHeal is { } observedHeal
+            && (healingCharacterId == 0 || observedHeal.Target == healingCharacterId);
+        if (healedExpectedTarget && partyLastHeal is { } heal)
         {
             string name = partyMembers.GetValueOrDefault(heal.Target)?.Name ?? report.CharacterName;
             log.Info($"healed {name} for {heal.Amount} with Spell4 {heal.SpellId}");
         }
+        if (healing)
+        {
+            if (healedExpectedTarget)
+            {
+                partyConsecutiveHealFailures = 0;
+                partyNextHealAttempt = DateTimeOffset.MinValue;
+            }
+            else
+            {
+                partyConsecutiveHealFailures++;
+                if (!partyHealProofMode)
+                {
+                    int backoffSeconds = Math.Min(5, partyConsecutiveHealFailures);
+                    partyNextHealAttempt = DateTimeOffset.UtcNow.AddSeconds(backoffSeconds);
+                    log.Info($"heal retry backoff: no effective heal observed; damage fallback for {backoffSeconds}s (consecutive failures {partyConsecutiveHealFailures})");
+                }
+            }
+        }
+    }
+
+    private async Task<bool> PreparePartyCastForHealAsync(CancellationToken cancellationToken)
+    {
+        if (partyActiveCastServerId is not uint serverUniqueId)
+            return true;
+        uint spellId = partyActiveCastSpellId;
+        if (RequireGameData().IsHealingSpell(spellId))
+        {
+            log.Info($"heal sequencing: waiting for active heal server cast {serverUniqueId}, {RequireGameData().DescribeSpell(spellId)}");
+            await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(500), cancellationToken);
+            // Whether it finished or is still active, return to the combat loop so freshly reported health
+            // selects (or declines) the next heal instead of blindly chaining another cast.
+            return false;
+        }
+        log.Info($"heal preemption: cancelling active server cast {serverUniqueId}, {RequireGameData().DescribeSpell(spellId)}");
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientSpellStopCast,
+            PacketCodec.ClientSpellStopCast(serverUniqueId), cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(200), cancellationToken);
+        if (partyActiveCastServerId == serverUniqueId)
+        {
+            log.Info($"heal preemption: no finish acknowledgement for server cast {serverUniqueId}; proceeding with urgent heal");
+            partyActiveCastServerId = null;
+            partyActiveCastSpellId = 0u;
+        }
+        return true;
     }
 
     private ushort[] PartySlots(CompanionRole role, bool healing, bool preferTaunt = false)
@@ -1537,6 +1603,32 @@ internal sealed partial class BotRunner
                         partyKnownSpellBases.Add(spell.Spell4BaseId);
                     else
                         partyKnownSpellBases.Remove(spell.Spell4BaseId);
+                    break;
+                }
+                case GameMessageOpcode.ServerSpellStart:
+                {
+                    SpellCastStart start = PacketCodec.ParseSpellStart(packet.Body);
+                    if (start.CasterId == playerGuid
+                        && start.ParentSpell4Id == 0u
+                        && (start.RootSpell4Id == 0u || start.RootSpell4Id == start.Spell4Id))
+                    {
+                        partyLastOwnSpellStart = start;
+                        partyActiveCastServerId = start.ServerUniqueId;
+                        partyActiveCastSpellId = start.Spell4Id;
+                    }
+                    break;
+                }
+                case GameMessageOpcode.ServerSpellCastResult:
+                    partyLastCastResult = PacketCodec.ParseSpellCastResult(packet.Body);
+                    break;
+                case GameMessageOpcode.ServerSpellFinish:
+                {
+                    uint serverUniqueId = PacketCodec.ParseSpellFinish(packet.Body);
+                    if (partyActiveCastServerId == serverUniqueId)
+                    {
+                        partyActiveCastServerId = null;
+                        partyActiveCastSpellId = 0u;
+                    }
                     break;
                 }
                 case GameMessageOpcode.ServerGroupInviteReceived
