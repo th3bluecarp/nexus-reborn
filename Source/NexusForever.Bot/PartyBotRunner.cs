@@ -864,10 +864,11 @@ internal sealed partial class BotRunner
         }
 
         string spellIds(IEnumerable<uint> bases) => string.Join(',', bases.SelectMany(data.Spell4IdsForBase).Distinct().Order());
+        string spells(IEnumerable<uint> bases) => string.Join(',', bases.SelectMany(data.Spell4IdsForBase).Distinct().Order().Select(data.DescribeSpell));
         if (role == CompanionRole.Healer)
             log.Info(heals.Length == 0
                 ? "healer role: DAMAGE ONLY; this character has no learned health/shield heal in its action set"
-                : $"healer role: lowest ally health/shield healing under 70% (leader wins ties); candidate Spell4 ids [{spellIds(heals)}], successful casts are logged from ServerSpellGo");
+                : $"healer role: lowest ally health/shield healing under 70% (leader wins ties); candidate spells [{spells(heals)}], successful casts are logged from ServerSpellGo");
         else if (role == CompanionRole.Tank)
             log.Info(taunts.Length == 0
                 ? "tank role: no learned mode-5 ThreatModification spell; using ordinary attacks only"
@@ -984,11 +985,14 @@ internal sealed partial class BotRunner
                 }
                 if (standin.RequireHeal && !partyHealProofLogged)
                 {
-                    if (!proofProvoked)
+                    if (!partyLeaderCreatureDamageObserved)
                     {
                         await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
-                        proofProvoked = true;
-                        log.Info($"heal proof injury phase: provoked creature {target.Guid}; withholding further leader damage");
+                        if (!proofProvoked)
+                        {
+                            proofProvoked = true;
+                            log.Info($"heal proof injury phase: engaging creature {target.Guid} until its first server-reported hit, then withholding leader damage");
+                        }
                     }
                     else
                         await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
