@@ -952,6 +952,8 @@ internal sealed partial class BotRunner
 
         if (standin.RequireHeal)
         {
+            partyLeaderCreatureDamageObserved = false;
+            partySelfHealthRise = null;
             await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
                 PacketCodec.ClientPartyChat("prove-heal", chatMessageId++), cancellationToken);
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
