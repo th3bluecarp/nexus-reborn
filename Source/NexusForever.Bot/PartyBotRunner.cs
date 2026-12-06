@@ -69,6 +69,7 @@ internal sealed partial class BotRunner
     private string partyTerminationReason = "run completed";
     private bool partyMovementProofStarted;
     private bool partyMovementProofStopped;
+    private bool partyMovementProofActive;
     private DateTimeOffset partyMovementProofStartedAt;
     private DateTimeOffset partyMovementProofStoppedAt;
     private sealed record RelayedMovement(
@@ -205,7 +206,9 @@ internal sealed partial class BotRunner
 
             CheckLeaderPresence();
 
-            uint? target = SelectPartyTarget(companion.Role);
+            // The observer proof isolates follower transport. Ambient creatures near the fixed course must not
+            // turn it into a combat/cast-cadence test and leave the companions stationary for half the run.
+            uint? target = partyMovementProofActive ? null : SelectPartyTarget(companion.Role);
             if (target is uint targetGuid)
             {
                 partyState = "engaged";
@@ -1149,7 +1152,7 @@ internal sealed partial class BotRunner
                 maxCommandIntervalMs = Math.Max(maxCommandIntervalMs, commandIntervalSeconds * 1000d);
                 maxStep = MathF.Max(maxStep, step);
                 if (speed >= 0.5f)
-                    maxRatio = MathF.Max(maxRatio, step / (speed * (float)commandIntervalSeconds));
+                    maxRatio = MathF.Max(maxRatio, step / (speed * (float)arrivalIntervalSeconds));
                 else if (step >= 0.05f)
                     maxRatio = float.PositiveInfinity;
                 maxStallSeconds = Math.Max(maxStallSeconds, (current.ReceivedAt - lastPositionChange).TotalSeconds);
@@ -1677,6 +1680,17 @@ internal sealed partial class BotRunner
                                 partyHealProofMode = true;
                                 partyHolding = true;
                                 log.Info("heal proof injury phase: withholding damage until a group heal lands");
+                                break;
+                            case "movement-proof-start":
+                                partyMovementProofActive = true;
+                                partyEngagements.Clear();
+                                partyQueuedEngagements.Clear();
+                                partyEngagedTarget = null;
+                                log.Info("movement proof: ignoring combat until movement-proof-stop");
+                                break;
+                            case "movement-proof-stop":
+                                partyMovementProofActive = false;
+                                log.Info("movement proof: combat handling resumed");
                                 break;
                         }
                     }
