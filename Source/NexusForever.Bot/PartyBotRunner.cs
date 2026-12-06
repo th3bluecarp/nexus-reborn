@@ -39,7 +39,11 @@ internal sealed partial class BotRunner
     private Vector3? previousLeaderPosition;
     private Vector3? leaderDirection;
     private DateTimeOffset lastJoinRequest = DateTimeOffset.MinValue;
-    private int partySlotCursor;
+    private int partyDamageSlotCursor;
+    private int partyHealSlotCursor;
+    private int partyTauntSlotCursor;
+    private readonly HashSet<ushort> partyRejectedHealSlots = [];
+    private readonly Dictionary<ushort, DateTimeOffset> partyHealSlotRetryAt = [];
     private uint? partyLeaderTarget;
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
     private ulong partyExpectedHealTarget;
@@ -881,15 +885,29 @@ internal sealed partial class BotRunner
             && candidates.Contains(leaderTarget))
             return leaderTarget;
         uint selected = role == CompanionRole.Tank
-            ? candidates.OrderBy(guid => WeaknessOfVictim(partyAttackedMember.GetValueOrDefault(guid))).ThenBy(guid => entities.Get(guid)?.Health ?? uint.MaxValue).First()
+            ? candidates.OrderBy(guid => TankTargetPriority(partyAttackedMember.GetValueOrDefault(guid)))
+                .ThenBy(guid => WeaknessOfVictim(partyAttackedMember.GetValueOrDefault(guid)))
+                .ThenBy(guid => entities.Get(guid)?.Health ?? uint.MaxValue)
+                .First()
             : candidates.OrderBy(guid => entities.Get(guid)?.Health ?? uint.MaxValue).First();
         return selected;
     }
 
+    private int TankTargetPriority(ulong attackedCharacterId)
+        => attackedCharacterId == 0ul ? 2 : attackedCharacterId == characterId ? 1 : 0;
+
     private float WeaknessOfVictim(ulong characterId)
-        => characterId != 0 && partyStats.TryGetValue(characterId, out PartyMemberStat? stat) && stat.MaxHealth > 0f
+    {
+        if (characterId == 0ul)
+            return 1f;
+        if (characterId == this.characterId && currentHealth is uint ownHealth && currentMaxHealth is uint ownMax && ownMax > 0u)
+            return (float)ownHealth / ownMax;
+        if (entities.FindPlayer(characterId) is { Health: uint visibleHealth, MaxHealth: uint visibleMax } && visibleMax > 0u)
+            return (float)visibleHealth / visibleMax;
+        return partyStats.TryGetValue(characterId, out PartyMemberStat? stat) && stat.MaxHealth > 0f
             ? stat.Health / stat.MaxHealth
             : 1f;
+    }
 
     private bool WithinLeaderLeash(TrackedEntity entity)
     {
@@ -897,9 +915,13 @@ internal sealed partial class BotRunner
             return false;
         if (partyMode is LeaderStandinOptions)
             return Vector3.Distance(position, lastPosition) <= 100f;
-        return partyLeaderIdentity is PartyIdentity leader
-            && partyPositions.TryGetValue(leader.CharacterId, out PartyPosition? leaderPosition)
-            && Vector3.Distance(position, leaderPosition.Position) <= PartyLeashDistance;
+        if (partyLeaderIdentity is not PartyIdentity leader)
+            return false;
+        Vector3? leaderPosition = entities.FindPlayer(leader.CharacterId)?.Position;
+        if (leaderPosition is null && partyPositions.TryGetValue(leader.CharacterId, out PartyPosition? update))
+            leaderPosition = update.Position;
+        return leaderPosition is Vector3 visibleOrGroupPosition
+            && Vector3.Distance(position, visibleOrGroupPosition) <= PartyLeashDistance;
     }
 
     private async Task PartyCombatTickAsync(CompanionRole role, uint targetGuid, CancellationToken cancellationToken)
@@ -909,10 +931,30 @@ internal sealed partial class BotRunner
             && (partyHealProofMode || DateTimeOffset.UtcNow >= partyNextHealAttempt)
             && PartySlots(role, healing: true).Length > 0)
         {
-            await StopPartyMovementAsync(cancellationToken);
+            (ushort Slot, uint SpellBase)? healSlot = SelectPartySlot(role, healing: true, preferTaunt: false);
+            if (healSlot is null)
+                return;
+            Vector3? injuredPosition = injuredCharacterId == characterId
+                ? lastPosition
+                : entities.Get(unitGuid)?.Position;
+            float healRange = RequireGameData().HealthHealingRange(healSlot.Value.SpellBase);
+            if (injuredPosition is Vector3 allyPosition && healRange > 0f
+                && Vector3.Distance(lastPosition, allyPosition) > MathF.Max(2f, healRange - 1f))
+            {
+                await MoveWithinHealRangeAsync(allyPosition, healRange, cancellationToken);
+                return;
+            }
+            Vector3? healFacing = injuredPosition is Vector3 facePosition
+                && Vector3.DistanceSquared(facePosition, lastPosition) > 0.001f
+                    ? RotationFor(Vector3.Normalize(facePosition - lastPosition))
+                    : null;
+            await StopPartyMovementAsync(cancellationToken, healFacing);
+            if (injuredPosition is Vector3 healTargetPosition)
+                await FacePartyTargetAsync(healTargetPosition, cancellationToken);
             if (!await PreparePartyCastForHealAsync(cancellationToken))
                 return;
-            await CastPartySlotAsync(role, unitGuid, injuredCharacterId, healing: true, cancellationToken);
+            await CastPartySlotAsync(role, unitGuid, injuredCharacterId, healing: true, cancellationToken,
+                selectedSlot: healSlot);
             return;
         }
         if (partyHealProofMode)
@@ -992,6 +1034,28 @@ internal sealed partial class BotRunner
             nextPartyTauntAttempt = DateTimeOffset.UtcNow.AddSeconds(5);
     }
 
+    private async Task MoveWithinHealRangeAsync(Vector3 targetPosition, float healRange, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (now < nextPartyCombatMovement)
+        {
+            TimeSpan remaining = nextPartyCombatMovement - now;
+            await TryReadWorldPacketAsync(remaining < PartyPacketPollInterval ? remaining : PartyPacketPollInterval, cancellationToken);
+            return;
+        }
+
+        Vector3 away = lastPosition - targetPosition;
+        if (away.LengthSquared() < 0.01f)
+            away = Vector3.UnitX;
+        float desiredDistance = MathF.Max(2f, healRange - 2f);
+        Vector3 destination = targetPosition + Vector3.Normalize(away) * desiredDistance;
+        float distance = Vector3.Distance(lastPosition, destination);
+        float speed = distance > 15f ? 12f : distance < 1f ? 3f : 8f;
+        Vector3 next = AdvanceStraight(lastPosition, destination, MovementStep(speed));
+        await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken);
+        nextPartyCombatMovement = DateTimeOffset.UtcNow + PartyMovementInterval;
+    }
+
     private async Task FacePartyTargetAsync(Vector3 targetPosition, CancellationToken cancellationToken)
     {
         Vector3 direction = targetPosition - lastPosition;
@@ -1014,7 +1078,8 @@ internal sealed partial class BotRunner
         {
             if (memberId == characterId && currentHealth is uint ownHealth && currentMaxHealth is uint ownMax && ownMax > 0u)
             {
-                candidates.Add((memberId, (float)ownHealth / ownMax));
+                if (ownHealth > 0u)
+                    candidates.Add((memberId, (float)ownHealth / ownMax));
                 continue;
             }
 
@@ -1023,10 +1088,11 @@ internal sealed partial class BotRunner
             TrackedEntity? player = entities.FindPlayer(memberId);
             if (player?.Health is uint visibleHealth && player.MaxHealth is uint visibleMax && visibleMax > 0u)
             {
-                candidates.Add((memberId, (float)visibleHealth / visibleMax));
+                if (visibleHealth > 0u)
+                    candidates.Add((memberId, (float)visibleHealth / visibleMax));
                 continue;
             }
-            if (partyStats.TryGetValue(memberId, out PartyMemberStat? stat) && stat.MaxHealth > 0f)
+            if (partyStats.TryGetValue(memberId, out PartyMemberStat? stat) && stat.Health > 0f && stat.MaxHealth > 0f)
                 candidates.Add((memberId, stat.Health / stat.MaxHealth));
         }
 
@@ -1045,19 +1111,24 @@ internal sealed partial class BotRunner
         return null;
     }
 
-    private async Task CastPartySlotAsync(CompanionRole role, uint targetGuid, ulong healingCharacterId, bool healing, CancellationToken cancellationToken, bool preferTaunt = false)
+    private async Task CastPartySlotAsync(
+        CompanionRole role,
+        uint targetGuid,
+        ulong healingCharacterId,
+        bool healing,
+        CancellationToken cancellationToken,
+        bool preferTaunt = false,
+        (ushort Slot, uint SpellBase)? selectedSlot = null)
     {
-        ushort[] slots = PartySlots(role, healing, preferTaunt);
-        if (slots.Length == 0)
+        selectedSlot ??= SelectPartySlot(role, healing, preferTaunt);
+        if (selectedSlot is null)
             return;
-        ushort slot = preferTaunt ? slots[0] : slots[partySlotCursor++ % slots.Length];
+        (ushort slot, uint spellBase) = selectedSlot.Value;
         partyLastHeal = null;
         partyExpectedHealTarget = healing ? healingCharacterId : 0ul;
         partyLastOwnSpellStart = null;
         partyLastCastResult = null;
         uint unique = spellCastId++;
-        uint spellBase = inventory.Values.FirstOrDefault(item =>
-            item.Location == InventoryLocation.Ability && item.BagIndex == slot)?.ItemId ?? 0u;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
             PacketCodec.ClientCastSpell(unique, slot, targetGuid), cancellationToken);
         await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 1600 : 900), cancellationToken);
@@ -1084,6 +1155,23 @@ internal sealed partial class BotRunner
             }
             else
             {
+                if (partyLastCastResult is SpellCastResult { Result: CastResult.PrereqCasterCast })
+                {
+                    partyRejectedHealSlots.Add(slot);
+                    log.Info($"heal rotation: disabled unusable slot {slot}, base {spellBase}, after PrereqCasterCast; trying another heal without global backoff");
+                    partyNextHealAttempt = DateTimeOffset.MinValue;
+                    return;
+                }
+                if (partyLastCastResult is SpellCastResult { Result: CastResult.SpellCooldown or CastResult.SpellGlobalCooldown } cooldown)
+                {
+                    uint cooldownMs = cooldown.Result == CastResult.SpellCooldown
+                        ? Math.Max(500u, RequireGameData().GetSpellCooldownMs(cooldown.Spell4Id))
+                        : 500u;
+                    partyHealSlotRetryAt[slot] = DateTimeOffset.UtcNow.AddMilliseconds(cooldownMs);
+                    log.Info($"heal rotation: slot {slot}, base {spellBase}, is {cooldown.Result}; trying another heal without global backoff (retry in {cooldownMs}ms)");
+                    partyNextHealAttempt = DateTimeOffset.MinValue;
+                    return;
+                }
                 partyConsecutiveHealFailures++;
                 if (!partyHealProofMode)
                 {
@@ -1093,6 +1181,26 @@ internal sealed partial class BotRunner
                 }
             }
         }
+    }
+
+    private (ushort Slot, uint SpellBase)? SelectPartySlot(CompanionRole role, bool healing, bool preferTaunt)
+    {
+        ushort[] slots = PartySlots(role, healing, preferTaunt);
+        if (healing)
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            foreach (ushort expired in partyHealSlotRetryAt.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToArray())
+                partyHealSlotRetryAt.Remove(expired);
+            slots = slots.Where(slot => !partyRejectedHealSlots.Contains(slot) && !partyHealSlotRetryAt.ContainsKey(slot)).ToArray();
+        }
+        if (slots.Length == 0)
+            return null;
+
+        int cursor = healing ? partyHealSlotCursor++ : preferTaunt ? partyTauntSlotCursor++ : partyDamageSlotCursor++;
+        ushort slot = slots[(int)((uint)cursor % (uint)slots.Length)];
+        uint spellBase = inventory.Values.FirstOrDefault(item =>
+            item.Location == InventoryLocation.Ability && item.BagIndex == slot)?.ItemId ?? 0u;
+        return (slot, spellBase);
     }
 
     private async Task<bool> PreparePartyCastForHealAsync(CancellationToken cancellationToken)
@@ -2018,8 +2126,14 @@ internal sealed partial class BotRunner
                         && (start.RootSpell4Id == 0u || start.RootSpell4Id == start.Spell4Id))
                     {
                         partyLastOwnSpellStart = start;
-                        partyActiveCastServerId = start.ServerUniqueId;
-                        partyActiveCastSpellId = start.Spell4Id;
+                        // Only a cast-time, channel or threshold spell is an active action that a heal must wait
+                        // for or preempt. Instant roots, periodic HoTs, buffs and auras must not freeze movement or
+                        // be cancelled merely because their ServerSpellFinish arrives later.
+                        if (RequireGameData().IsBlockingCast(start.Spell4Id))
+                        {
+                            partyActiveCastServerId = start.ServerUniqueId;
+                            partyActiveCastSpellId = start.Spell4Id;
+                        }
                     }
                     break;
                 }

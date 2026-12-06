@@ -118,4 +118,14 @@ print(json.dumps({
     "explicit_nonself_count": len(explicit_nonself),
     "explicit_nonself_zero_max_range_count": sum(row["max_range"] == 0 for row in explicit_nonself),
     "explicit_nonself_examples": explicit_nonself[:25],
+    "party_heals": [{
+        "spell4": spell_id,
+        "name": name(spell_id),
+        "base": spells[spell_id]["Spell4BaseIdBaseSpell"],
+        "target_type": mechanics.get(bases[spells[spell_id]["Spell4BaseIdBaseSpell"]]["Spell4TargetMechanicId"], {}).get("TargetType"),
+        "target_flags": mechanics.get(bases[spells[spell_id]["Spell4BaseIdBaseSpell"]]["Spell4TargetMechanicId"], {}).get("Flags"),
+        "range": spells[spell_id].get("TargetMaxRange"),
+        "effects": [{"id": effect["Id"], "type": effect["EffectType"], "target_flags": effect["TargetFlags"]}
+                    for effect in effects_by_spell.get(spell_id, [])],
+    } for spell_id in (41333, 41382, 58841, 70975)],
 }, indent=2, ensure_ascii=False))

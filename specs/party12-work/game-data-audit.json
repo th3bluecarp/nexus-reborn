@@ -2841,5 +2841,87 @@
       "max_range": 30,
       "vertical_range": -1
     }
+  ],
+  "party_heals": [
+    {
+      "spell4": 41333,
+      "name": "Mending Probes",
+      "base": 25530,
+      "target_type": 2,
+      "target_flags": 9,
+      "range": 15,
+      "effects": [
+        {
+          "id": 92693,
+          "type": 26,
+          "target_flags": 5
+        }
+      ]
+    },
+    {
+      "spell4": 41382,
+      "name": "Crisis Wave",
+      "base": 25579,
+      "target_type": 2,
+      "target_flags": 9,
+      "range": 17.5,
+      "effects": [
+        {
+          "id": 93037,
+          "type": 10,
+          "target_flags": 5
+        }
+      ]
+    },
+    {
+      "spell4": 58841,
+      "name": "Emission",
+      "base": 38210,
+      "target_type": 2,
+      "target_flags": 9,
+      "range": 15,
+      "effects": [
+        {
+          "id": 141384,
+          "type": 10,
+          "target_flags": 5
+        },
+        {
+          "id": 174154,
+          "type": 26,
+          "target_flags": 1
+        },
+        {
+          "id": 179618,
+          "type": 73,
+          "target_flags": 1
+        }
+      ]
+    },
+    {
+      "spell4": 70975,
+      "name": "Dual Shock",
+      "base": 47807,
+      "target_type": 0,
+      "target_flags": 1,
+      "range": 15,
+      "effects": [
+        {
+          "id": 181594,
+          "type": 26,
+          "target_flags": 1
+        },
+        {
+          "id": 181595,
+          "type": 26,
+          "target_flags": 1
+        },
+        {
+          "id": 181596,
+          "type": 80,
+          "target_flags": 1
+        }
+      ]
+    }
   ]
 }

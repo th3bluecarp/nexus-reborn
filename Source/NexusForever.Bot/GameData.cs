@@ -1998,6 +1998,18 @@ internal sealed class BotGameData
     public bool IsHealingSpell(uint spell4Id)
         => SpellHasHealingEffect(spell4Id, []);
 
+    public bool IsBlockingCast(uint spell4Id)
+        => spells.GetEntry(spell4Id) is Spell4Entry spell
+            && (spell.CastTime > 0u || spell.ChannelMaxTime > 0u || spell.ThresholdTime > 0u);
+
+    public float HealthHealingRange(uint spell4BaseId)
+        => spellsByBase.Value[spell4BaseId]
+            .Where(spell => SpellHasHealthHealingEffect(spell.Id, []))
+            .Select(spell => spell.TargetMaxRange)
+            .Where(range => range > 0f)
+            .DefaultIfEmpty(0f)
+            .Min();
+
     private bool SpellHasHealingEffect(uint spell4Id, HashSet<uint> visited)
     {
         if (!visited.Add(spell4Id))
@@ -2013,6 +2025,26 @@ internal sealed class BotGameData
                 ? executable.Length > 0 && executable.All(id => SpellHasHealingEffect(id, new HashSet<uint>(visited)))
                 : executable.Any(id => SpellHasHealingEffect(id, visited));
             if (healingProxy)
+                return true;
+        }
+        return false;
+    }
+
+    private bool SpellHasHealthHealingEffect(uint spell4Id, HashSet<uint> visited)
+    {
+        if (!visited.Add(spell4Id))
+            return false;
+        foreach (Spell4EffectsEntry effect in effectsBySpell.Value[spell4Id])
+        {
+            if (effect.EffectType == SpellEffectType.Heal)
+                return true;
+
+            uint[] proxySpells = ProxySpellIds(effect);
+            uint[] executable = proxySpells.Where(id => id != 0u && spells.GetEntry(id) is not null).ToArray();
+            bool healthHealingProxy = effect.EffectType == SpellEffectType.ProxyRandomExclusive
+                ? executable.Length > 0 && executable.All(id => SpellHasHealthHealingEffect(id, new HashSet<uint>(visited)))
+                : executable.Any(id => SpellHasHealthHealingEffect(id, visited));
+            if (healthHealingProxy)
                 return true;
         }
         return false;
@@ -2079,7 +2111,7 @@ internal sealed class BotGameData
             .Where(entry => entry is not null)
             .Select(entry => entry!)
             .Where(entry => healing
-                ? SpellHasHealingEffect(entry.Id, [])
+                ? SpellHasHealthHealingEffect(entry.Id, [])
                 : SpellHasTauntEffect(entry.Id, []))
             .Select(entry => (entry.Id, entry.Spell4BaseIdBaseSpell))
             .Distinct()
