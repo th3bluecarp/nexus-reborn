@@ -1,0 +1,26 @@
+PARTY 10 — MOVEMENT FIXED — HEALER HEALS
+Freeze evidence: tank log line 4992 at 03:20:33Z and lines 9299-10257 stays near `(4521.81,-739.98,-5562.2)`, speed 12, heading -3.076, trail 194, leader-distance 22.9; healer lines 7316-8272 converges there with trail 106 and the same 22.9 m distance.
+Cause: the follower walked through `leaderTrail[PointIndex]` although the destination was interpolated before it, then reversed; whole-history nearest-point reacquisition at a crossing could jump back to the old branch. Both consumed the same shared leader trail and converged on its crossing.
+The old logs did not record the next point's coordinate, so it is unrecoverable; the next target was the full `leaderTrail[PointIndex]` beyond the interpolated destination. New skip logs include the exact next coordinate and vertical difference.
+Fix: a monotonic trail cursor stops branch reacquisition and excludes the overshoot point; no accepted progress for 2 s skips forward, while 5 s or >30 m relocates beside the leader and logs reason/before/leader/destination/result.
+Movement comparison: the bot already sent client-shaped position, velocity, move vector, rotation, Velocity|Move|Unknown100 state, Walk mode and uint tick at 125 ms plus an explicit zero stop; no historical real-client dump existed to prove exact retail flags/cadence.
+Mismatch fixed: velocity used the shorter curved-segment chord and leader speed was inferred from batched positions; now reported velocity is at least commanded speed, authoritative relayed leader velocity wins, fallback speed is smoothed, heading follows each segment, and a tick advances no farther than speed×elapsed (elapsed capped at 250 ms).
+Server behavior: `MovementManager` relays every dirty position/velocity/move/rotation/state/mode group to observers, not bare snaps; exact generated `Bot ####` clients also receive the accepted command, so outgoing prediction cannot hide a refusal/correction from the watchdog.
+Observer before (`20261205-194432-party`): tank 213 updates, max step 35.049 m, ratio infinity, 923 ms interval; healer coverage 31.789 s with a 29.738 s terminal gap — FAIL.
+Observer after, final live build (`20261205-231100-party`): 431/431 updates, max steps 2.031/2.032 m, ratios 1.113/1.128, max intervals 185.4/184.9 ms, stalls 0.138 s, end distances 3.643/3.717 m — PASS over 60 s uneven movement/drop; all four rc 0.
+Heal refusals: 29874 was a damage cast that remained active; urgent heals now stop non-heal casts, suppressing damage until a failed-heal 1-5 s backoff deliberately resumes the harmless damage fallback. `ClientCastSpell` now uses Ability inventory bag slots, not Spell4 IDs.
+Candidate targeting: 41333/41382 began on target 141 and 58841 began/healed target 1 with no range/facing refusal; 70975 alone retained `PrereqCasterCast`.
+Urgency 41551/base 25747 was an early false-positive candidate: its executable effect tree has no Heal or HealShields effect, so final proxy-aware discovery correctly excludes it rather than attempting a non-heal.
+Heal root: the 2023 `property_base` rebuild omitted Esper/Medic/Spellslinger Focus pool/recovery rows; 41333/41382/58841 failed `SpellBad` at Focus 0, while Dual Shock separately failed its caster prerequisite. Migration restores the historical 1000 pool and 0.005/0.02 recovery; per-character serialization prevents concurrent GroupServer Focus-replica inserts.
+Heal proof 1 `20261205-212759-party`: `1386->1413/2000; healer 415; Spell4 58841; amount 27`; leader/tank/healer rc 0.
+Heal proof 2 `20261205-214136-party`: `1356->1382/2000; healer 418; Spell4 58841; amount 26`; leader/tank/healer rc 0.
+Heal proof 3 `20261205-215521-party`: `1387->1413/2000; healer 421; Spell4 58841; amount 26`; leader/tank/healer rc 0.
+Ordinary party regression, final live build `20261205-233814-party`: two kills, follow/fight/leave, leader/tank/healer rc 0.
+Event regression, final live build `20261206-000512-event245-final`: 978, 979 and 980 Succeeded; event Success in 123284 ms; rc 0.
+Zone regression, final movement build `20261206-001843-zone35`: Explorer 36/38 quests, 0 failed, 4/4 missions, no regressions/new failures — equal to last night's 36/38.
+Final live check: post-deploy party `20261206-003745-party` leader/tank/healer rc 0; all ten logs have 0 ERROR/FATAL/unhandled matches and WorldServer listens on 24000.
+Build: full restored solution 352 warnings/0 errors; final incremental solution 175 warnings/0 errors.
+Deploys: movement candidate 20:11; Focus failure/recovery 20:57/21:05; heal fix 21:25; movement `b7245a48` 23:10; reviewed stat-race fix `77ff8b39` started 00:34 and live 00:37 PST.
+Live: branch `party8`, commit `77ff8b39c133`, with movement recovery/authoritative bot acknowledgement, Focus restoration, serialized stat replicas and multi-target heal-result recognition.
+Leader-command dump is ON: `Realm:PartyBots:DumpLeaderEntityCommands=true`; backup is `WorldServer.json.backup-party10-20261205-192559`, and `ENTITY COMMAND` lines write under `D:\NexusForever\merge\Source\NexusForever.WorldServer\bin\Release\net10.0\party-bots`.
+Only the real player can confirm perceived smoothness, animation/foot cadence and exact retail movement-field parity; his next companion session will provide the first leader command dump.
