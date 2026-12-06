@@ -515,7 +515,8 @@ internal sealed partial class BotRunner
             && now - partyLastTrailSkip >= PartyTrailSkipDelay)
             SkipAheadOnLeaderTrail(trailDestination, now - stuckSince);
 
-        await SendPartyMovementAsync(next, speed, distance, cancellationToken);
+        bool arrived = Vector3.DistanceSquared(next, trailDestination.Position) <= 0.0001f;
+        await SendPartyMovementAsync(next, speed, distance, cancellationToken, stopAtDestination: arrived);
         if (!partyFollowingLogged)
         {
             log.Info("following");
@@ -627,7 +628,7 @@ internal sealed partial class BotRunner
 
     private TrailDestination FindTrailDestination(Vector3 leaderPosition, Vector3 fallbackDirection)
     {
-        if (leaderTrail.Count == 0)
+        if (leaderTrail.Count < 2)
         {
             Vector3 fallback = leaderPosition - fallbackDirection * PartyFollowDistance;
             fallback.Y = leaderPosition.Y;
@@ -797,7 +798,12 @@ internal sealed partial class BotRunner
         return speed * Math.Min(elapsedSeconds, 0.25f);
     }
 
-    private async Task SendPartyMovementAsync(Vector3 next, float speed, float leaderDistance, CancellationToken cancellationToken)
+    private async Task SendPartyMovementAsync(
+        Vector3 next,
+        float speed,
+        float leaderDistance,
+        CancellationToken cancellationToken,
+        bool stopAtDestination = false)
     {
         Vector3 delta = next - lastPosition;
         float length = delta.Length();
@@ -808,7 +814,7 @@ internal sealed partial class BotRunner
         // A real locomotion packet reports the commanded run speed, not the shorter chord through a curved
         // path segment. Never under-report the velocity observers use for interpolation; retain the measured
         // displacement speed when a delayed tick legitimately catches up faster than the requested pace.
-        float reportedSpeed = MathF.Max(speed, measuredSpeed);
+        float reportedSpeed = stopAtDestination ? measuredSpeed : MathF.Max(speed, measuredSpeed);
         partyMovementRotation = RotationFor(direction);
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
             PacketCodec.ClientPlayerMovement(next, direction * reportedSpeed, direction, partyMovementRotation,
@@ -849,7 +855,7 @@ internal sealed partial class BotRunner
     }
 
     private static Vector3 RotationFor(Vector3 direction)
-        => new(MathF.Atan2(-direction.X, -direction.Z), MathF.Asin(-Math.Clamp(direction.Y, -1f, 1f)), 0f);
+        => new(MathF.Atan2(-direction.X, -direction.Z), 0f, 0f);
 
     private float? LeaderDistance()
     {
@@ -1008,7 +1014,8 @@ internal sealed partial class BotRunner
                     speed = 3f;
                 Vector3 next = AdvanceStraight(lastPosition, combatPosition, MovementStep(speed));
                 // Both endpoints are reported ground heights; interpolation prevents a melee approach from snapping vertically.
-                await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken);
+                bool arrived = Vector3.DistanceSquared(next, combatPosition) <= 0.0001f;
+                await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken, stopAtDestination: arrived);
                 nextPartyCombatMovement = DateTimeOffset.UtcNow + PartyMovementInterval;
                 return;
             }
@@ -1052,7 +1059,8 @@ internal sealed partial class BotRunner
         float distance = Vector3.Distance(lastPosition, destination);
         float speed = distance > 15f ? 12f : distance < 1f ? 3f : 8f;
         Vector3 next = AdvanceStraight(lastPosition, destination, MovementStep(speed));
-        await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken);
+        bool arrived = Vector3.DistanceSquared(next, destination) <= 0.0001f;
+        await SendPartyMovementAsync(next, speed, LeaderDistance() ?? 0f, cancellationToken, stopAtDestination: arrived);
         nextPartyCombatMovement = DateTimeOffset.UtcNow + PartyMovementInterval;
     }
 
@@ -1131,7 +1139,9 @@ internal sealed partial class BotRunner
         uint unique = spellCastId++;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
             PacketCodec.ClientCastSpell(unique, slot, targetGuid), cancellationToken);
-        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 1600 : 900), cancellationToken);
+        // A long blind drain stops the 8 Hz combat/follow loop and makes observers see the companion freeze.
+        // Starts/refusals and instant heal results arrive promptly; cast-time heals remain tracked independently.
+        await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 500 : 250), cancellationToken);
         string purpose = healing ? "heal" : preferTaunt ? "taunt" : "damage";
         if (partyLastCastResult is SpellCastResult refusal)
             log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={refusal.Spell4Id}, result={refusal.Result}, focus={currentFocus?.ToString("0") ?? "not-sent"}, class-resource={currentResource1?.ToString("0") ?? "not-sent"}");
@@ -1155,6 +1165,13 @@ internal sealed partial class BotRunner
             }
             else
             {
+                if (partyLastOwnSpellStart is SpellCastStart accepted
+                    && RequireGameData().IsBlockingCast(accepted.Spell4Id))
+                {
+                    partyNextHealAttempt = DateTimeOffset.UtcNow.AddMilliseconds(250);
+                    log.Info($"heal rotation: cast-time heal {accepted.Spell4Id} started; awaiting its result without failure backoff");
+                    return;
+                }
                 if (partyLastCastResult is SpellCastResult { Result: CastResult.PrereqCasterCast })
                 {
                     partyRejectedHealSlots.Add(slot);

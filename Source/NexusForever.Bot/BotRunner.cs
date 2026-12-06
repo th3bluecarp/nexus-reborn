@@ -8169,7 +8169,11 @@ internal sealed partial class BotRunner
                     if (commands.Position is Vector3 value && (commands.Guid == playerGuid || commands.Guid == controlGuid))
                     {
                         ObservePartyOwnAuthoritativePosition(value);
-                        lastPosition = value;
+                        // Managed party bots receive their own accepted client movement as a watchdog signal.
+                        // That echo can arrive after the next outgoing step; only a genuinely server-controlled
+                        // correction may replace the bot's newer predicted position.
+                        if (commands.ServerControlled)
+                            lastPosition = value;
                     }
                     break;
                 }
