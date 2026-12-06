@@ -57,6 +57,7 @@ internal sealed partial class BotRunner
     private DateTimeOffset lastPartyMovementTick = DateTimeOffset.MinValue;
     private float lastPartyMovementSeconds = 0.125f;
     private DateTimeOffset nextPartyCombatMovement = DateTimeOffset.MinValue;
+    private DateTimeOffset nextPartyTauntAttempt = DateTimeOffset.MinValue;
     private DateTimeOffset nextPartyMovementLog = DateTimeOffset.MinValue;
     private string partyState = "starting";
     private string partyTerminationReason = "run completed";
@@ -751,8 +752,11 @@ internal sealed partial class BotRunner
         bool preferTaunt = role == CompanionRole.Tank
             && partyAttackedMember.TryGetValue(targetGuid, out ulong attackedMember)
             && attackedMember != 0ul
-            && attackedMember != characterId;
+            && attackedMember != characterId
+            && DateTimeOffset.UtcNow >= nextPartyTauntAttempt;
         await CastPartySlotAsync(role, targetGuid, 0ul, healing: false, cancellationToken, preferTaunt);
+        if (preferTaunt)
+            nextPartyTauntAttempt = DateTimeOffset.UtcNow.AddSeconds(5);
     }
 
     private async Task FacePartyTargetAsync(Vector3 targetPosition, CancellationToken cancellationToken)
