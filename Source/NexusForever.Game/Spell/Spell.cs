@@ -649,11 +649,20 @@ namespace NexusForever.Game.Spell
         private IUnitEntity ResolveExplicitTarget()
         {
             Spell4TargetMechanicsEntry mechanics = Parameters.SpellInfo.BaseInfo.TargetMechanics;
-            if ((mechanics.TargetType == SpellTargetMechanicType.Self && !Parameters.IsProxy)
-                || Parameters.PrimaryTargetId == 0u)
+            if (Parameters.PrimaryTargetId == 0u)
                 return Caster;
 
             if (Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId) is not IUnitEntity target)
+                return Caster;
+
+            // A proxy's PrimaryTargetId is not a fresh client-selected target. Proxy constructed it from the
+            // parent effect's already-resolved target, so applying the child row's Self/disposition/range rules
+            // can only replace or discard that target. Preserve it exactly; the child effect flags decide how it
+            // is used. Root/client casts still pass through every safety check below.
+            if (Parameters.IsProxy)
+                return target;
+
+            if (mechanics.TargetType == SpellTargetMechanicType.Self)
                 return Caster;
 
             if (!IsExplicitTargetInRange(target))
