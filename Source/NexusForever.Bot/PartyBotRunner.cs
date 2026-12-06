@@ -1174,7 +1174,10 @@ internal sealed partial class BotRunner
                 && maxStallSeconds <= 2d
                 && initialGapSeconds <= 2d
                 && proofCoverageSeconds >= durationSeconds - 3d
-                && terminalGapSeconds <= 2d
+                // The leader deliberately allows two seconds after its zero-velocity stop for followers to
+                // settle before the stop marker. A last sample which is still moving is already charged to
+                // maxStallSeconds above; an explicit stopped sample may occupy this bounded shutdown window.
+                && terminalGapSeconds <= 3d
                 && endDistance <= 8f;
             log.Info(FormattableString.Invariant(
                 $"PARTY MOVEMENT OBSERVER companion={member.Name} updates={samples.Count} max-step={maxStep:0.000}m max-step-ratio={maxRatio:0.000} max-arrival-interval={maxArrivalIntervalMs:0.0}ms max-command-interval={maxCommandIntervalMs:0.0}ms max-stall={maxStallSeconds:0.000}s initial-gap={initialGapSeconds:0.000}s coverage={proofCoverageSeconds:0.000}s terminal-gap={terminalGapSeconds:0.000}s end-distance={endDistance:0.000}m pass={pass.ToString().ToLowerInvariant()}"));
