@@ -53,6 +53,7 @@ internal sealed partial class BotRunner
     private bool partyHealProofLogged;
     private ulong partyTankCharacterId;
     private bool partyTankCreatureDamageObserved;
+    private bool partyTankReleased;
     private bool partyTankHealerReleased;
     private bool partyTankProofWindowActive;
     private int partyTankProofTankHits;
@@ -1404,8 +1405,8 @@ internal sealed partial class BotRunner
                 if (partyTankCharacterId == 0ul)
                     throw new BotFailureException("PARTY TANK PROOF FAIL: no tank role identity was announced");
                 await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
-                    PacketCodec.ClientPartyChat("tank-proof-healer-hold", chatMessageId++), cancellationToken);
-                log.Info("tank/heal proof setup: healer combat held; leader will take one hit, then tank must establish and retain creature threat through the heal");
+                    PacketCodec.ClientPartyChat("tank-proof-all-hold", chatMessageId++), cancellationToken);
+                log.Info("tank/heal proof setup: tank and healer combat held; creature must reduce leader health below 70%, then tank must establish and retain threat through the leader heal");
             }
             else
             {
@@ -1455,6 +1456,17 @@ internal sealed partial class BotRunner
                             proofProvoked = true;
                             log.Info($"heal proof injury phase: engaging creature {target.Guid} until its first server-reported hit, then withholding leader damage");
                         }
+                    }
+                    else if (currentHealth is not uint health || currentMaxHealth is not uint maxHealth
+                        || maxHealth == 0u || (ulong)health * 100u >= (ulong)maxHealth * 70u)
+                        await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+                    else if (standin.RequireTank && !partyTankReleased)
+                    {
+                        partyTankReleased = true;
+                        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                            PacketCodec.ClientPartyChat("tank-proof-tank-release", chatMessageId++), cancellationToken);
+                        log.Info($"tank/heal proof: leader injured at {health}/{maxHealth}; tank released to establish threat while healer remains held");
+                        await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
                     }
                     else if (standin.RequireTank && !partyTankCreatureDamageObserved)
                         await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -2071,10 +2083,15 @@ internal sealed partial class BotRunner
                                 partyHolding = true;
                                 log.Info("heal proof injury phase: withholding damage until a group heal lands");
                                 break;
-                            case "tank-proof-healer-hold" when chatCompanion.Role == CompanionRole.Healer:
+                            case "tank-proof-all-hold" when chatCompanion.Role is CompanionRole.Tank or CompanionRole.Healer:
                                 partyCombatHolding = true;
                                 partyHolding = true;
-                                log.Info("tank/heal proof: healer holding combat and healing until tank establishes threat");
+                                log.Info($"tank/heal proof: {chatCompanion.Role.ToString().ToLowerInvariant()} holding combat until explicitly released");
+                                break;
+                            case "tank-proof-tank-release" when chatCompanion.Role == CompanionRole.Tank:
+                                partyCombatHolding = false;
+                                partyHolding = false;
+                                log.Info("tank/heal proof: tank released to establish creature threat; healer remains held");
                                 break;
                             case "tank-proof-healer-release" when chatCompanion.Role == CompanionRole.Healer:
                                 partyCombatHolding = false;

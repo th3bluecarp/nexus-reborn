@@ -24,7 +24,7 @@ namespace NexusForever.Game.Spell.Effect.Handler
                 if (count >= info.Entry.DataBits04)
                     return SpellEffectExecutionResult.Ok;
 
-            executionContext.AddProxy(new Proxy(target, data, executionContext.Spell, executionContext.Spell.Parameters));
+            executionContext.AddProxy(new Proxy(target, data, executionContext.Spell, executionContext.Spell.Parameters, info));
             return SpellEffectExecutionResult.Ok;
         }
     }
