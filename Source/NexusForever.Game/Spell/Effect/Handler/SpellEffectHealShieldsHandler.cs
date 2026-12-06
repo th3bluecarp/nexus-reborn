@@ -4,6 +4,7 @@ using NexusForever.Game.Abstract.Spell;
 using NexusForever.Game.Abstract.Spell.Effect;
 using NexusForever.Game.Abstract.Spell.Effect.Data;
 using NexusForever.Game.Abstract.Spell.Target;
+using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Spell;
 using NexusForever.Game.Static.Spell.Effect;
 using NexusForever.Network.World.Combat;
@@ -48,7 +49,16 @@ namespace NexusForever.Game.Spell.Effect.Handler
             uint missing = target.MaxShieldCapacity > target.Shield ? target.MaxShieldCapacity - target.Shield : 0u;
             uint healed  = Math.Min(amount, missing);
             if (healed > 0)
+            {
                 target.Shield += healed;
+
+                int threat = (int)Math.Min(Math.Max(1u, healed / 2u), int.MaxValue / 2u);
+                foreach (IUnitEntity hostile in caster.GetVisible().OfType<IUnitEntity>().Where(unit =>
+                    unit != caster && unit != target && (unit.Type is EntityType.NonPlayer or EntityType.AiTurret)
+                    && unit.CanAttack(target)
+                    && unit.ThreatManager.GetHostile(target.Guid) != null))
+                    hostile.ThreatManager.UpdateThreat(caster, threat);
+            }
 
             executionContext.AddCombatLog(new CombatLogHeal
             {

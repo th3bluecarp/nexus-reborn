@@ -33,7 +33,8 @@ internal sealed record LeaderStandinOptions(
     int CompanionCount,
     int KillCount,
     uint CreatureId,
-    bool SummonCommand) : IPartyModeOptions;
+    bool SummonCommand,
+    bool RequireHeal) : IPartyModeOptions;
 
 internal sealed record RunOptions(
     IReadOnlyList<ushort> QuestIds,
@@ -125,7 +126,7 @@ internal static class CliOptions
           NexusForever.Bot info --tables <path> (--quest <id[,id...]> [--chain 1] [--db <connection-string>] | --path <zone-id>)
           NexusForever.Bot run (--zone <id> --faction exile|dominion [--only-quests <id[,id...]>] [--events 0|1] [--event <id>] [--level <1..50>] [--path soldier|settler|scientist|explorer] [--paths 0|1] [--missions-first 0|1] [--missions-only 0|1] [--missions-reserve-minutes <n>] [--relog-check 0|1] | --quest <id[,id...]|none>) [--keep-character <name>] [--chain 0|1] [--start arkship|nexus] [--max-minutes <n>] (--sts <host:port> --password <password> | --token <guid>) --auth <host:port> --world <host[:port]> --db <connection-string> --tables <path> --email <email> --report <file.json> --log <file.log>
           NexusForever.Bot companion --leader <two-word-name> --role tank|healer|dps [--account-suffix <n>] [--target-level <1..50>] [--faction exile|dominion] [--control-file <path>] [--dump-entity-commands <two-word-name>] <connection options from run>
-          NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--faction exile|dominion] <connection options from run>
+          NexusForever.Bot leader-standin --world-id <id> --x <x> --y <y> --z <z> [--level <n>] --companions <n> --kills <n> --creature <id> [--summon-command 0|1] [--require-heal 0|1] [--faction exile|dominion] <connection options from run>
 
         Party character names must contain two words (for example, "Party Lead"); character creation refuses a one-word name.
         Leader stand-in mode defaults to --max-minutes 12; companion mode keeps its long-running 720-minute default.
@@ -209,8 +210,15 @@ internal static class CliOptions
             true when summonCommandValue is "0" or "false" => false,
             _ => throw new ArgumentException("--summon-command must be 0 or 1.")
         };
-        RunOptions run = ParsePartyRun(values, 12, "world-id", "x", "y", "z", "level", "companions", "kills", "creature", "summon-command");
-        return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId, summonCommand);
+        bool requireHeal = values.TryGetValue("require-heal", out string? requireHealValue) switch
+        {
+            false => false,
+            true when requireHealValue is "1" or "true" => true,
+            true when requireHealValue is "0" or "false" => false,
+            _ => throw new ArgumentException("--require-heal must be 0 or 1.")
+        };
+        RunOptions run = ParsePartyRun(values, 12, "world-id", "x", "y", "z", "level", "companions", "kills", "creature", "summon-command", "require-heal");
+        return new LeaderStandinOptions(run, worldId, new Vector3(x, y, z), level, companions, kills, creatureId, summonCommand, requireHeal);
     }
 
     private static RunOptions ParsePartyRun(Dictionary<string, string> values, int defaultMaxMinutes, params string[] modeKeys)

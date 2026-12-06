@@ -40,6 +40,8 @@ internal sealed partial class BotRunner
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
     private (uint Before, uint After, DateTimeOffset At)? partySelfHealthRise;
     private bool partyHealProofLogged;
+    private bool partyHealProofMode;
+    private bool partyLeaderCreatureDamageObserved;
     private uint? partyEngagedTarget;
     private bool partyFollowingLogged;
     private DateTimeOffset? partyLeaderRelocateStarted;
@@ -679,6 +681,11 @@ internal sealed partial class BotRunner
             await CastPartySlotAsync(role, unitGuid, injuredCharacterId, healing: true, cancellationToken);
             return;
         }
+        if (partyHealProofMode)
+        {
+            await TryReadWorldPacketAsync(PartyPacketPollInterval, cancellationToken);
+            return;
+        }
 
         TrackedEntity? target = entities.Get(targetGuid);
         if (target?.Position is not Vector3 targetPosition || !WithinLeaderLeash(target))
@@ -790,7 +797,7 @@ internal sealed partial class BotRunner
         ushort[] slots = PartySlots(role, healing, preferTaunt);
         if (slots.Length == 0)
             return;
-        ushort slot = slots[partySlotCursor++ % slots.Length];
+        ushort slot = preferTaunt ? slots[0] : slots[partySlotCursor++ % slots.Length];
         partyLastHeal = null;
         uint unique = spellCastId++;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
@@ -938,6 +945,14 @@ internal sealed partial class BotRunner
             await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
 
+        if (standin.RequireHeal)
+        {
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+                PacketCodec.ClientPartyChat("prove-heal", chatMessageId++), cancellationToken);
+            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            log.Info("heal proof injury phase: companions hold damage until a creature hurts the leader below 70% and the healer restores health");
+        }
+
         for (int kill = 1; kill <= standin.KillCount; kill++)
         {
             TrackedEntity? target = null;
@@ -952,6 +967,7 @@ internal sealed partial class BotRunner
                 throw new BotFailureException($"leader stand-in target wait expired after 60 seconds: creature {standin.CreatureId} not visible within 100 m");
             log.Info($"leader stand-in engaged {target.Guid} ({kill}/{standin.KillCount})");
             DateTimeOffset fightDeadline = DateTimeOffset.UtcNow.AddSeconds(180);
+            bool proofProvoked = false;
             while (entities.Get(target.Guid) is { Health: not 0u })
             {
                 if (DateTimeOffset.UtcNow >= fightDeadline)
@@ -962,7 +978,19 @@ internal sealed partial class BotRunner
                     await RecoverPartyDeathAsync(cancellationToken);
                     log.Info($"leader stand-in resurrected during fight {kill}/{standin.KillCount}; carrying on");
                 }
-                await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
+                if (standin.RequireHeal && !partyHealProofLogged)
+                {
+                    if (!proofProvoked)
+                    {
+                        await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
+                        proofProvoked = true;
+                        log.Info($"heal proof injury phase: provoked creature {target.Guid}; withholding further leader damage");
+                    }
+                    else
+                        await TryReadWorldPacketAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+                }
+                else
+                    await PartyCombatTickAsync(CompanionRole.Dps, target.Guid, cancellationToken);
             }
 
             if (kill < standin.KillCount)
@@ -1282,6 +1310,10 @@ internal sealed partial class BotRunner
                                 partyDismissed = true;
                                 partyTerminationReason = "leader sent party-chat dismiss";
                                 break;
+                            case "prove-heal":
+                                partyHealProofMode = true;
+                                log.Info("heal proof injury phase: withholding damage until a group heal lands");
+                                break;
                         }
                     }
                     break;
@@ -1337,6 +1369,12 @@ internal sealed partial class BotRunner
         {
             ulong targetCharacter = entities.Get(result.TargetId)?.CharacterId ?? 0ul;
             bool targetInGroup = targetCharacter == characterId || partyMembers.ContainsKey(targetCharacter);
+            if (partyMode is LeaderStandinOptions
+                && targetCharacter == characterId
+                && (result.DamageType is DamageType.Physical or DamageType.Tech or DamageType.Magic)
+                && result.RawDamage > 0u
+                && entities.Get(cast.CasterId) is { Type: EntityType.NonPlayer or EntityType.AiTurret })
+                partyLeaderCreatureDamageObserved = true;
             if (cast.CasterId == playerGuid
                 && (result.DamageType is DamageType.Heal or DamageType.HealShields)
                 && targetInGroup && result.Amount > 0u)
@@ -1348,11 +1386,19 @@ internal sealed partial class BotRunner
                 && cast.CasterId != playerGuid
                 && result.DamageType == DamageType.Heal
                 && result.Amount > 0u
+                && partyLeaderCreatureDamageObserved
                 && partySelfHealthRise is { } rise
                 && DateTimeOffset.UtcNow - rise.At < TimeSpan.FromSeconds(2))
             {
                 log.Info($"PARTY HEAL PROOF PASS: ServerPlayerHealthUpdate {rise.Before}->{rise.After}/{currentMaxHealth?.ToString() ?? "?"}; ServerSpellGo healer {casterCharacter}, Spell4 {cast.Spell4Id}, amount {result.Amount}");
                 partyHealProofLogged = true;
+            }
+            if (partyHealProofMode && casterInGroup && targetInGroup
+                && (result.DamageType is DamageType.Heal or DamageType.HealShields)
+                && result.Amount > 0u)
+            {
+                partyHealProofMode = false;
+                log.Info($"heal proof injury phase complete: observed group ServerSpellGo Spell4 {cast.Spell4Id}, amount {result.Amount}");
             }
 
             if (result.DamageType is not (DamageType.Physical or DamageType.Tech or DamageType.Magic))

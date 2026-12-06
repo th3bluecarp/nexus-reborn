@@ -4,6 +4,7 @@ using NexusForever.Game.Abstract.Spell;
 using NexusForever.Game.Abstract.Spell.Effect;
 using NexusForever.Game.Abstract.Spell.Effect.Data;
 using NexusForever.Game.Abstract.Spell.Target;
+using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Spell;
 using NexusForever.Game.Static.Spell.Effect;
 using NexusForever.Network.World.Combat;
@@ -55,7 +56,8 @@ namespace NexusForever.Game.Spell.Effect.Handler
                 // This is intentionally conservative and never pulls an unrelated creature into combat.
                 int threat = (int)Math.Min(Math.Max(1u, healed / 2u), int.MaxValue / 2u);
                 foreach (IUnitEntity hostile in caster.GetVisible().OfType<IUnitEntity>().Where(unit =>
-                    unit != caster && unit != target && unit.CanAttack(target)
+                    unit != caster && unit != target && (unit.Type is EntityType.NonPlayer or EntityType.AiTurret)
+                    && unit.CanAttack(target)
                     && unit.ThreatManager.GetHostile(target.Guid) != null))
                     hostile.ThreatManager.UpdateThreat(caster, threat);
             }
