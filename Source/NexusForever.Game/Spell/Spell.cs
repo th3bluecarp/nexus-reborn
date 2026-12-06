@@ -668,6 +668,12 @@ namespace NexusForever.Game.Spell
             if (Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId) is not IUnitEntity target)
                 return Caster;
 
+            // Generic quest activation is intentionally aimed at neutral units/objects. Its client table mechanic
+            // says Player + Friendly even though spell 1817's ExplicitTarget Activate effect must keep the selected
+            // non-player target. Waive only those two contradicted flags; genuine enemy/mixed mechanics still apply.
+            bool activationOnly = Parameters.SpellInfo.Effects.Count > 0
+                && Parameters.SpellInfo.Effects.All(effect => effect.EffectType == SpellEffectType.Activate);
+
             Disposition disposition = Caster.GetDispositionTo(target.Faction1);
             if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.AlsoIncludeEnemies))
             {
@@ -677,11 +683,15 @@ namespace NexusForever.Game.Spell
                 if (disposition != Disposition.Friendly && !Caster.CanAttack(target))
                     return null;
             }
-            else if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsFriendly) && disposition != Disposition.Friendly)
+            else if (!activationOnly
+                && mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsFriendly)
+                && disposition != Disposition.Friendly)
                 return null;
             if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsEnemy) && !Caster.CanAttack(target))
                 return null;
-            if (mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsPlayer) && target is not IPlayer)
+            if (!activationOnly
+                && mechanics.Flags.HasFlag(SpellTargetMechanicFlags.IsPlayer)
+                && target is not IPlayer)
                 return null;
 
             return target;
