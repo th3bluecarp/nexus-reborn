@@ -13,10 +13,12 @@ namespace NexusForever.Bot;
 internal sealed partial class BotRunner
 {
     private const float PartyFollowDistance = 4f;
-    private const float PartyCatchUpDistance = 80f;
+    private const float PartyCatchUpDistance = 30f;
     private const float PartyLeashDistance = 40f;
     private static readonly TimeSpan PartyMovementInterval = TimeSpan.FromMilliseconds(125);
     private static readonly TimeSpan PartyPacketPollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan PartyTrailSkipDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PartyRelocateDelay = TimeSpan.FromSeconds(5);
     private const float PartyHealThreshold = 0.70f;
     private readonly Dictionary<ulong, PartyGroupMember> partyMembers = [];
     private readonly Dictionary<ulong, PartyPosition> partyPositions = [];
@@ -49,6 +51,9 @@ internal sealed partial class BotRunner
     private sealed record LeaderTrailPoint(Vector3 Position, DateTimeOffset ReceivedAt);
     private sealed record TrailDestination(Vector3 Position, int PointIndex);
     private readonly List<LeaderTrailPoint> leaderTrail = [];
+    private int partyTrailCursor = -1;
+    private DateTimeOffset? partyUnableToProgressSince;
+    private DateTimeOffset partyLastTrailSkip = DateTimeOffset.MinValue;
     private float observedLeaderSpeed;
     private uint? lastLeaderCommandTime;
     private Vector3? lastLeaderCommandPosition;
@@ -62,6 +67,17 @@ internal sealed partial class BotRunner
     private DateTimeOffset nextPartyMovementLog = DateTimeOffset.MinValue;
     private string partyState = "starting";
     private string partyTerminationReason = "run completed";
+    private bool partyMovementProofStarted;
+    private bool partyMovementProofStopped;
+    private DateTimeOffset partyMovementProofStartedAt;
+    private DateTimeOffset partyMovementProofStoppedAt;
+    private sealed record RelayedMovement(
+        DateTimeOffset ReceivedAt,
+        uint ServerTime,
+        Vector3 Position,
+        Vector3 Velocity,
+        StateFlags State);
+    private readonly Dictionary<ulong, List<RelayedMovement>> partyObservedMovement = [];
 
     private async Task<int> RunPartyModeAsync(IPartyModeOptions mode)
     {
@@ -99,6 +115,10 @@ internal sealed partial class BotRunner
                 case LeaderStandinOptions standin:
                     report.Title = "Party leader stand-in";
                     await RunLeaderStandinAsync(standin, wholeRun.Token);
+                    break;
+                case PartyObserverOptions observer:
+                    report.Title = "Party movement observer";
+                    await RunPartyObserverAsync(observer, wholeRun.Token);
                     break;
             }
             report.Result = "PASS";
@@ -156,9 +176,9 @@ internal sealed partial class BotRunner
                 throw new BotFailureException($"pre-join level sync to {targetLevel} was not confirmed; refusing to join at level {serverLevel?.ToString() ?? "unknown"}");
         }
         partyState = "joining";
-        await JoinLeaderAsync(companion, setupDeadline, cancellationToken);
+        await JoinLeaderAsync(companion.Leader, setupDeadline, cancellationToken);
         partyState = "arriving";
-        await SynchroniseWithLeaderAsync(companion, setupDeadline, cancellationToken);
+        await SynchroniseWithLeaderAsync(companion.Leader, setupDeadline, cancellationToken);
         await ConfigurePartyActionSetAsync(companion.Role, cancellationToken);
         partyState = "following";
         log.Info($"READY: joined and arrived; leader {companion.Leader}, group {partyGroupId}, size {partyMembers.Count}, role {companion.Role.ToString().ToLowerInvariant()}");
@@ -179,7 +199,7 @@ internal sealed partial class BotRunner
                 log.Info("died");
                 await RecoverPartyDeathAsync(cancellationToken);
                 log.Info("returned");
-                await SynchroniseWithLeaderAsync(companion, DateTimeOffset.UtcNow.AddSeconds(60), cancellationToken);
+                await SynchroniseWithLeaderAsync(companion.Leader, DateTimeOffset.UtcNow.AddSeconds(60), cancellationToken);
                 partyState = "following";
             }
 
@@ -220,12 +240,12 @@ internal sealed partial class BotRunner
         log.Info($"companion stopping: {partyTerminationReason}");
     }
 
-    private async Task JoinLeaderAsync(CompanionOptions companion, DateTimeOffset deadline, CancellationToken cancellationToken)
+    private async Task JoinLeaderAsync(string leaderName, DateTimeOffset deadline, CancellationToken cancellationToken)
     {
-        while (!HasLeader(companion.Leader))
+        while (!HasLeader(leaderName))
         {
             if (DateTimeOffset.UtcNow >= deadline)
-                throw new BotFailureException($"join/arrival timeout after 240 seconds: leader {companion.Leader} never joined this group");
+                throw new BotFailureException($"join/arrival timeout after 240 seconds: leader {leaderName} never joined this group");
             if (partyGroupId != 0 && partyMembers.Values.All(member => member.Identity.CharacterId == characterId)
                 && DateTimeOffset.UtcNow - lastJoinRequest >= TimeSpan.FromSeconds(10))
             {
@@ -243,21 +263,28 @@ internal sealed partial class BotRunner
             if (partyGroupId == 0 && DateTimeOffset.UtcNow - lastJoinRequest >= TimeSpan.FromSeconds(10))
             {
                 await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupRequestJoin,
-                    PacketCodec.ClientGroupRequestJoin(companion.Leader), cancellationToken);
+                    PacketCodec.ClientGroupRequestJoin(leaderName), cancellationToken);
                 lastJoinRequest = DateTimeOffset.UtcNow;
-                log.Info($"join requested: {companion.Leader}");
+                log.Info($"join requested: {leaderName}");
             }
             await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
         PartyGroupMember leader = partyMembers.Values
-            .First(member => string.Equals(member.Name, companion.Leader, StringComparison.OrdinalIgnoreCase));
+            .First(member => string.Equals(member.Name, leaderName, StringComparison.OrdinalIgnoreCase));
         partyLeaderIdentity = leader.Identity;
         partyLeaderDisconnected = ((GroupMemberInfoFlags)leader.Flags).HasFlag(GroupMemberInfoFlags.Disconnected);
-        log.Info($"group formed: group {partyGroupId}, leader member {companion.Leader}, size {partyMembers.Count}");
+        log.Info($"group formed: group {partyGroupId}, leader member {leaderName}, size {partyMembers.Count}");
     }
 
     private bool HasLeader(string name)
         => partyMembers.Values.Any(member => string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private string? PartyTargetLeaderName() => partyMode switch
+    {
+        CompanionOptions companion => companion.Leader,
+        PartyObserverOptions observer => observer.Leader,
+        _ => null
+    };
 
     private void CheckLeaderPresence()
     {
@@ -290,10 +317,10 @@ internal sealed partial class BotRunner
             throw new BotFailureException("leader unavailable: still listed online in group, but no entity or fresh group position could locate them for 120 seconds");
     }
 
-    private async Task SynchroniseWithLeaderAsync(CompanionOptions companion, DateTimeOffset deadline, CancellationToken cancellationToken)
+    private async Task SynchroniseWithLeaderAsync(string leaderName, DateTimeOffset deadline, CancellationToken cancellationToken)
     {
         PartyGroupMember leader = partyMembers.Values.First(member =>
-            string.Equals(member.Name, companion.Leader, StringComparison.OrdinalIgnoreCase));
+            string.Equals(member.Name, leaderName, StringComparison.OrdinalIgnoreCase));
         DateTimeOffset statDeadline = DateTimeOffset.UtcNow.AddSeconds(5) < deadline
             ? DateTimeOffset.UtcNow.AddSeconds(5)
             : deadline;
@@ -411,10 +438,10 @@ internal sealed partial class BotRunner
         if (differentWorld || forceCatchUp || distance > PartyCatchUpDistance)
         {
             PartyGroupMember member = partyMembers[leader.CharacterId];
-            await StopPartyMovementAsync(cancellationToken);
-            await TeleportToLeaderAndWaitAsync(member, DateTimeOffset.UtcNow.AddSeconds(30), cancellationToken);
-            float arrivedDistance = LeaderDistance() ?? float.PositiveInfinity;
-            log.Info($"following: catch-up teleport complete ({distance:0} m before, {arrivedDistance:0.0} m after{(differentWorld ? ", another world" : "")})");
+            string reason = differentWorld ? "leader entered another world"
+                : forceCatchUp ? "catch-up requested"
+                : $"leader distance {distance:0.0} m exceeded {PartyCatchUpDistance:0} m";
+            await RelocateNextToLeaderAsync(member, leaderWorld, position, reason, cancellationToken);
             partyFollowingLogged = true;
             return;
         }
@@ -428,7 +455,29 @@ internal sealed partial class BotRunner
         }
 
         float speed = FollowSpeed(distance, destinationDistance);
+        int cursorBefore = partyTrailCursor;
         Vector3 next = AdvanceAlongLeaderTrail(lastPosition, trailDestination, MovementStep(speed));
+        bool progressed = partyTrailCursor > cursorBefore
+            || Vector3.Distance(next, trailDestination.Position) + 0.05f < destinationDistance;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (progressed)
+            partyUnableToProgressSince = null;
+        else
+            partyUnableToProgressSince ??= now;
+
+        if (partyUnableToProgressSince is DateTimeOffset unableSince
+            && now - unableSince >= PartyRelocateDelay)
+        {
+            PartyGroupMember member = partyMembers[leader.CharacterId];
+            await RelocateNextToLeaderAsync(member, leaderWorld, position,
+                $"no progress toward trail for {(now - unableSince).TotalSeconds:0.0} s", cancellationToken);
+            return;
+        }
+        if (partyUnableToProgressSince is DateTimeOffset stuckSince
+            && now - stuckSince >= PartyTrailSkipDelay
+            && now - partyLastTrailSkip >= PartyTrailSkipDelay)
+            SkipAheadOnLeaderTrail(trailDestination, now - stuckSince);
+
         await SendPartyMovementAsync(next, speed, distance, cancellationToken);
         if (!partyFollowingLogged)
         {
@@ -450,6 +499,30 @@ internal sealed partial class BotRunner
 
     private void ObservePartyEntityCommands(DecodedEntityCommandPacket commands, TrackedEntity? entity)
     {
+        if (partyMode is PartyObserverOptions
+            && partyMovementProofStarted
+            && !partyMovementProofStopped
+            && entity?.CharacterId is ulong observedCharacterId
+            && observedCharacterId != characterId
+            && observedCharacterId != partyLeaderIdentity?.CharacterId
+            && partyMembers.ContainsKey(observedCharacterId)
+            && commands.Position is Vector3 observedPosition)
+        {
+            if (!partyObservedMovement.TryGetValue(observedCharacterId, out List<RelayedMovement>? samples))
+            {
+                samples = [];
+                partyObservedMovement[observedCharacterId] = samples;
+            }
+            samples.Add(new RelayedMovement(
+                DateTimeOffset.UtcNow,
+                commands.Time,
+                observedPosition,
+                commands.Velocity ?? Vector3.Zero,
+                commands.State ?? StateFlags.None));
+            log.Debug(FormattableString.Invariant(
+                $"PARTY OBSERVER update name={entity.Name ?? observedCharacterId.ToString(CultureInfo.InvariantCulture)} time={commands.Time} position=({observedPosition.X:R},{observedPosition.Y:R},{observedPosition.Z:R}) velocity=({(commands.Velocity ?? Vector3.Zero).X:R},{(commands.Velocity ?? Vector3.Zero).Y:R},{(commands.Velocity ?? Vector3.Zero).Z:R}) move=({(commands.Move ?? Vector3.Zero).X:R},{(commands.Move ?? Vector3.Zero).Y:R},{(commands.Move ?? Vector3.Zero).Z:R}) state={commands.State?.ToString() ?? "missing"} mode={commands.Mode?.ToString() ?? "missing"}"));
+        }
+
         if (partyLeaderIdentity is not PartyIdentity leader || entity?.CharacterId != leader.CharacterId)
             return;
         if (commands.Rotation is Vector3 rotation)
@@ -480,7 +553,7 @@ internal sealed partial class BotRunner
             LeaderTrailPoint previous = leaderTrail[^1];
             float distance = Vector3.Distance(previous.Position, position);
             if (distance > PartyCatchUpDistance)
-                leaderTrail.Clear();
+                ResetLeaderTrail();
             else
             {
                 double seconds = (now - previous.ReceivedAt).TotalSeconds;
@@ -496,7 +569,11 @@ internal sealed partial class BotRunner
         }
         leaderTrail.Add(new LeaderTrailPoint(position, now));
         if (leaderTrail.Count > 512)
-            leaderTrail.RemoveRange(0, leaderTrail.Count - 512);
+        {
+            int remove = leaderTrail.Count - 512;
+            leaderTrail.RemoveRange(0, remove);
+            partyTrailCursor = Math.Max(-1, partyTrailCursor - remove);
+        }
     }
 
     private TrailDestination FindTrailDestination(Vector3 leaderPosition, Vector3 fallbackDirection)
@@ -526,17 +603,84 @@ internal sealed partial class BotRunner
         if (leaderTrail.Count < 2 || destination.PointIndex < 0)
             return AdvanceStraight(current, destination.Position, allowance);
 
-        int nearest = Enumerable.Range(0, leaderTrail.Count)
-            .MinBy(index => Vector3.DistanceSquared(current, leaderTrail[index].Position));
-        if (nearest >= destination.PointIndex)
+        // The cursor is monotonic. Picking the nearest point from the whole history on every tick makes an
+        // out-and-back or crossing trail jump to its older branch and oscillate forever at the intersection.
+        if (partyTrailCursor < 0)
+            partyTrailCursor = Enumerable.Range(0, destination.PointIndex + 1)
+                .MinBy(index => Vector3.DistanceSquared(current, leaderTrail[index].Position));
+        partyTrailCursor = Math.Min(partyTrailCursor, destination.PointIndex);
+        if (partyTrailCursor >= destination.PointIndex)
             return AdvanceStraight(current, destination.Position, allowance);
 
         Vector3 result = current;
-        for (int i = nearest + 1; i <= destination.PointIndex && allowance > 0f; i++)
+        // The destination is part-way along segment [PointIndex - 1, PointIndex]. Walk only through the
+        // complete points before that segment, then to the interpolated destination. The old <= bound first
+        // overshot to PointIndex and then reversed by PartyFollowDistance on every tick.
+        for (int i = partyTrailCursor + 1; i < destination.PointIndex && allowance > 0f; i++)
+        {
+            float before = allowance;
             result = ConsumeMovement(result, leaderTrail[i].Position, ref allowance);
+            if (allowance > 0f || Vector3.DistanceSquared(result, leaderTrail[i].Position) <= 0.0001f)
+                partyTrailCursor = i;
+            if (allowance == before)
+                break;
+        }
         if (allowance > 0f)
             result = ConsumeMovement(result, destination.Position, ref allowance);
         return result;
+    }
+
+    private void SkipAheadOnLeaderTrail(TrailDestination destination, TimeSpan stuckFor)
+    {
+        int oldCursor = partyTrailCursor;
+        int lastCompletePoint = destination.PointIndex - 1;
+        if (lastCompletePoint > partyTrailCursor)
+        {
+            int first = Math.Max(0, partyTrailCursor + 1);
+            int nearestForward = Enumerable.Range(first, lastCompletePoint - first + 1)
+                .MinBy(index => Vector3.DistanceSquared(lastPosition, leaderTrail[index].Position));
+            partyTrailCursor = Math.Max(first, nearestForward);
+        }
+        partyLastTrailSkip = DateTimeOffset.UtcNow;
+        Vector3 nextPoint = partyTrailCursor + 1 < destination.PointIndex
+            ? leaderTrail[partyTrailCursor + 1].Position
+            : destination.Position;
+        log.Info(FormattableString.Invariant(
+            $"following: no progress for {stuckFor.TotalSeconds:0.0} s; skipped trail cursor {oldCursor}->{partyTrailCursor}, next=({nextPoint.X:0.00},{nextPoint.Y:0.00},{nextPoint.Z:0.00}), vertical-difference={MathF.Abs(nextPoint.Y - lastPosition.Y):0.00} m"));
+    }
+
+    private async Task RelocateNextToLeaderAsync(
+        PartyGroupMember leader,
+        ushort leaderWorld,
+        Vector3 leaderPosition,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        Vector3 before = lastPosition;
+        Vector3 side = leaderDirection is Vector3 travel
+            ? Vector3.Normalize(new Vector3(-travel.Z, 0f, travel.X))
+            : Vector3.UnitX;
+        Vector3 destination = leaderPosition + side * PartyFollowDistance;
+        destination.Y = leaderPosition.Y;
+        log.Info(FormattableString.Invariant(
+            $"following: relocating next to leader ({reason}); own=({before.X:0.00},{before.Y:0.00},{before.Z:0.00}), leader=({leaderPosition.X:0.00},{leaderPosition.Y:0.00},{leaderPosition.Z:0.00}), destination=({destination.X:0.00},{destination.Y:0.00},{destination.Z:0.00})"));
+        await StopPartyMovementAsync(cancellationToken);
+        string command = string.Create(CultureInfo.InvariantCulture,
+            $"!tele coordinates {destination.X:R} {destination.Y:R} {destination.Z:R} {leaderWorld}");
+        await SendTeleportAsync(command, includeWorld: true, cancellationToken);
+        await WaitForPartyWorldEntryAsync(DateTimeOffset.UtcNow.AddSeconds(30), "follower relocation", cancellationToken);
+        ResetLeaderTrail();
+        AddLeaderTrailPoint(leaderPosition);
+        float arrivedDistance = LeaderDistance() ?? Vector3.Distance(lastPosition, leaderPosition);
+        log.Info($"following: relocation complete; leader-distance={arrivedDistance:0.0} m");
+    }
+
+    private void ResetLeaderTrail()
+    {
+        leaderTrail.Clear();
+        partyTrailCursor = -1;
+        partyUnableToProgressSince = null;
+        partyLastTrailSkip = DateTimeOffset.MinValue;
     }
 
     private static Vector3 AdvanceStraight(Vector3 current, Vector3 destination, float allowance)
@@ -928,6 +1072,120 @@ internal sealed partial class BotRunner
             throw new BotFailureException("companion could not resurrect");
     }
 
+    private async Task RunPartyObserverAsync(PartyObserverOptions observer, CancellationToken cancellationToken)
+    {
+        DateTimeOffset setupDeadline = DateTimeOffset.UtcNow.AddSeconds(240);
+        partyState = "observer-joining";
+        await JoinLeaderAsync(observer.Leader, setupDeadline, cancellationToken);
+        partyState = "observer-arriving";
+        await SynchroniseWithLeaderAsync(observer.Leader, setupDeadline, cancellationToken);
+        partyState = "observer-waiting";
+        log.Info($"PARTY OBSERVER READY: joined and arrived near {observer.Leader}; waiting for movement-proof-start");
+
+        DateTimeOffset startDeadline = DateTimeOffset.UtcNow.AddSeconds(180);
+        while (!partyMovementProofStarted)
+        {
+            if (DateTimeOffset.UtcNow >= startDeadline)
+                throw new BotFailureException("movement observer did not receive movement-proof-start within 180 seconds");
+            await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+
+        partyState = "observing-movement";
+        DateTimeOffset proofDeadline = DateTimeOffset.UtcNow.AddSeconds(observer.DurationSeconds + 20);
+        while (!partyMovementProofStopped && DateTimeOffset.UtcNow < proofDeadline)
+            await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        if (!partyMovementProofStopped)
+            throw new BotFailureException($"movement observer did not receive movement-proof-stop within {observer.DurationSeconds + 20} seconds");
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
+        EvaluatePartyMovementProof(observer.DurationSeconds);
+    }
+
+    private void EvaluatePartyMovementProof(int durationSeconds)
+    {
+        if (partyLeaderIdentity is not PartyIdentity leader)
+            throw new BotFailureException("movement observer lost the leader identity");
+        Vector3? leaderPosition = entities.FindPlayer(leader.CharacterId)?.Position;
+        var failures = new List<string>();
+        int companions = 0;
+        foreach (PartyGroupMember member in partyMembers.Values
+            .Where(member => member.Identity.CharacterId != characterId && member.Identity.CharacterId != leader.CharacterId)
+            .OrderBy(member => member.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            companions++;
+            if (!partyObservedMovement.TryGetValue(member.Identity.CharacterId, out List<RelayedMovement>? samples)
+                || samples.Count < 2)
+            {
+                failures.Add($"{member.Name}: fewer than two relayed movement updates");
+                log.Info($"PARTY MOVEMENT OBSERVER companion={member.Name} updates={samples?.Count ?? 0} pass=false reason=no relayed movement");
+                continue;
+            }
+
+            double maxArrivalIntervalMs = 0d;
+            double maxCommandIntervalMs = 0d;
+            float maxStep = 0f;
+            float maxRatio = 0f;
+            double maxStallSeconds = 0d;
+            DateTimeOffset lastPositionChange = samples[0].ReceivedAt;
+            for (int i = 1; i < samples.Count; i++)
+            {
+                RelayedMovement previous = samples[i - 1];
+                RelayedMovement current = samples[i];
+                double arrivalIntervalSeconds = (current.ReceivedAt - previous.ReceivedAt).TotalSeconds;
+                if (arrivalIntervalSeconds <= 0d)
+                    continue;
+                double commandIntervalSeconds = unchecked(current.ServerTime - previous.ServerTime) / 1000d;
+                if (commandIntervalSeconds <= 0d || commandIntervalSeconds > 5d)
+                    commandIntervalSeconds = arrivalIntervalSeconds;
+                float step = Vector3.Distance(previous.Position, current.Position);
+                float speed = current.Velocity.Length();
+                bool moving = step >= 0.05f || speed >= 0.5f
+                    || previous.State.HasFlag(StateFlags.Move)
+                    || current.State.HasFlag(StateFlags.Move);
+                if (step >= 0.05f)
+                    lastPositionChange = current.ReceivedAt;
+                if (!moving)
+                    continue;
+                maxArrivalIntervalMs = Math.Max(maxArrivalIntervalMs, arrivalIntervalSeconds * 1000d);
+                maxCommandIntervalMs = Math.Max(maxCommandIntervalMs, commandIntervalSeconds * 1000d);
+                maxStep = MathF.Max(maxStep, step);
+                if (speed >= 0.5f)
+                    maxRatio = MathF.Max(maxRatio, step / (speed * (float)commandIntervalSeconds));
+                else if (step >= 0.05f)
+                    maxRatio = float.PositiveInfinity;
+                maxStallSeconds = Math.Max(maxStallSeconds, (current.ReceivedAt - lastPositionChange).TotalSeconds);
+            }
+
+            double initialGapSeconds = (samples[0].ReceivedAt - partyMovementProofStartedAt).TotalSeconds;
+            double proofCoverageSeconds = (samples[^1].ReceivedAt - samples[0].ReceivedAt).TotalSeconds;
+            double terminalGapSeconds = (partyMovementProofStoppedAt - samples[^1].ReceivedAt).TotalSeconds;
+            if (samples[^1].Velocity.Length() >= 0.5f || samples[^1].State.HasFlag(StateFlags.Move))
+                maxStallSeconds = Math.Max(maxStallSeconds, terminalGapSeconds);
+
+            Vector3? companionPosition = entities.FindPlayer(member.Identity.CharacterId)?.Position;
+            float endDistance = leaderPosition is Vector3 leaderValue && companionPosition is Vector3 companionValue
+                ? Vector3.Distance(leaderValue, companionValue)
+                : float.PositiveInfinity;
+            bool pass = maxRatio <= 1.5f
+                && maxArrivalIntervalMs <= 300d
+                && maxCommandIntervalMs <= 300d
+                && maxStallSeconds <= 2d
+                && initialGapSeconds <= 2d
+                && proofCoverageSeconds >= durationSeconds - 3d
+                && terminalGapSeconds <= 2d
+                && endDistance <= 8f;
+            log.Info(FormattableString.Invariant(
+                $"PARTY MOVEMENT OBSERVER companion={member.Name} updates={samples.Count} max-step={maxStep:0.000}m max-step-ratio={maxRatio:0.000} max-arrival-interval={maxArrivalIntervalMs:0.0}ms max-command-interval={maxCommandIntervalMs:0.0}ms max-stall={maxStallSeconds:0.000}s initial-gap={initialGapSeconds:0.000}s coverage={proofCoverageSeconds:0.000}s terminal-gap={terminalGapSeconds:0.000}s end-distance={endDistance:0.000}m pass={pass.ToString().ToLowerInvariant()}"));
+            if (!pass)
+                failures.Add($"{member.Name}: ratio {maxRatio:0.00}, arrival {maxArrivalIntervalMs:0} ms, command {maxCommandIntervalMs:0} ms, stall {maxStallSeconds:0.00} s, initial {initialGapSeconds:0.0} s, coverage {proofCoverageSeconds:0.0} s, terminal {terminalGapSeconds:0.0} s, end {endDistance:0.0} m");
+        }
+
+        if (companions < 2)
+            failures.Add($"only {companions} companion(s) were in the observer's group");
+        if (failures.Count > 0)
+            throw new BotFailureException("PARTY MOVEMENT PROOF FAIL: " + string.Join("; ", failures));
+        log.Info($"PARTY MOVEMENT PROOF PASS: companions={companions} duration={durationSeconds}s; every relayed step <=1.5x velocity*interval, moving interval <=300ms, stall <=2s, end distance <=8m");
+    }
+
     private async Task RunLeaderStandinAsync(LeaderStandinOptions standin, CancellationToken cancellationToken)
     {
         if (currentLevel < standin.Level)
@@ -967,6 +1225,9 @@ internal sealed partial class BotRunner
             }
             await TryReadWorldPacketAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
+
+        if (standin.MovementProof)
+            await RunLeaderMovementProofCourseAsync(cancellationToken);
 
         if (standin.RequireHeal)
         {
@@ -1051,6 +1312,73 @@ internal sealed partial class BotRunner
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
             log.Info("dismissed");
         }
+    }
+
+    private async Task RunLeaderMovementProofCourseAsync(CancellationToken cancellationToken)
+    {
+        const double durationSeconds = 60d;
+        const float radius = 18f;
+        float angularSpeed = 2f * MathF.PI / 15f; // four closed loops in sixty seconds
+        Vector3 origin = lastPosition;
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+            PacketCodec.ClientPartyChat("movement-proof-start", chatMessageId++), cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        log.Info(FormattableString.Invariant(
+            $"movement proof course started: duration=60s origin=({origin.X:0.00},{origin.Y:0.00},{origin.Z:0.00}) radius={radius:0}m; includes rolling height and a jump/drop"));
+
+        DateTimeOffset started = DateTimeOffset.UtcNow;
+        DateTimeOffset nextTick = started;
+        Vector3 previous = lastPosition;
+        Vector3 rotation = Vector3.Zero;
+        while ((DateTimeOffset.UtcNow - started).TotalSeconds < durationSeconds)
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if (now < nextTick)
+            {
+                await DrainWorldPacketsAsync(nextTick - now, cancellationToken);
+                continue;
+            }
+            double elapsed = Math.Min(durationSeconds, (now - started).TotalSeconds);
+            float t = (float)elapsed;
+            float angle = angularSpeed * t;
+            float jumpOffset = t switch
+            {
+                >= 22f and < 23f => 3f * (t - 22f),
+                >= 23f and < 23.5f => 3f,
+                >= 23.5f and < 24f => 3f - 10f * (t - 23.5f),
+                >= 24f and < 25f => -2f + 2f * (t - 24f),
+                _ => 0f
+            };
+            var position = new Vector3(
+                origin.X + radius * MathF.Sin(angle),
+                origin.Y + 1.5f * MathF.Sin(angle * 0.5f) + jumpOffset,
+                origin.Z + radius * (1f - MathF.Cos(angle)));
+            Vector3 delta = position - previous;
+            float seconds = Math.Max((float)(now - (nextTick - PartyMovementInterval)).TotalSeconds, 0.025f);
+            Vector3 direction = delta.LengthSquared() > 0.0001f ? Vector3.Normalize(delta) : Vector3.UnitZ;
+            float speed = delta.Length() / seconds;
+            rotation = RotationFor(direction);
+            StateFlags state = StateFlags.Velocity | StateFlags.Move | StateFlags.Unknown100;
+            if (t is >= 22f and < 23.5f)
+                state |= StateFlags.Jump;
+            else if (t is >= 23.5f and < 25f)
+                state |= StateFlags.Fall;
+            await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
+                PacketCodec.ClientPlayerMovement(position, direction * speed, direction, rotation, state), cancellationToken);
+            lastPosition = position;
+            previous = position;
+            nextTick += PartyMovementInterval;
+            if (nextTick < DateTimeOffset.UtcNow - PartyMovementInterval)
+                nextTick = DateTimeOffset.UtcNow + PartyMovementInterval;
+        }
+
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
+            PacketCodec.ClientPlayerMovement(lastPosition, Vector3.Zero, Vector3.Zero, rotation, StateFlags.None), cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(2), cancellationToken);
+        await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientChat,
+            PacketCodec.ClientPartyChat("movement-proof-stop", chatMessageId++), cancellationToken);
+        log.Info("movement proof course stopped cleanly after 60 seconds");
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
     }
 
     private async Task ObserveSummonAnswersAsync(CancellationToken cancellationToken)
@@ -1189,14 +1517,16 @@ internal sealed partial class BotRunner
                         partyKnownSpellBases.Remove(spell.Spell4BaseId);
                     break;
                 }
-                case GameMessageOpcode.ServerGroupInviteReceived when partyMode is CompanionOptions companion:
+                case GameMessageOpcode.ServerGroupInviteReceived
+                    when partyMode is CompanionOptions or PartyObserverOptions:
                 {
+                    string leaderName = PartyTargetLeaderName()!;
                     PartyInvite invite = PacketCodec.ParseGroupInvite(packet.Body);
-                    if (invite.MemberNames.Any(name => string.Equals(name, companion.Leader, StringComparison.OrdinalIgnoreCase)))
+                    if (invite.MemberNames.Any(name => string.Equals(name, leaderName, StringComparison.OrdinalIgnoreCase)))
                     {
                         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientGroupInviteResponse,
                             PacketCodec.ClientGroupInviteResponse(invite.GroupId, true), cancellationToken);
-                        log.Info($"accepted group invite from {companion.Leader}");
+                        log.Info($"accepted group invite from {leaderName}");
                     }
                     break;
                 }
@@ -1231,11 +1561,12 @@ internal sealed partial class BotRunner
                         : $"declined non-party-bot join request from {requester.Name} for group {groupId}");
                     break;
                 }
-                case GameMessageOpcode.ServerGroupRequestJoinResponse when partyMode is CompanionOptions groupCompanion:
+                case GameMessageOpcode.ServerGroupRequestJoinResponse
+                    when partyMode is CompanionOptions or PartyObserverOptions:
                 {
                     // The first companion creates the group while inviting a solo leader. It is therefore the
                     // protocol leader until the human promotes someone; accept the other requested companions.
-                    if (HasLeader(groupCompanion.Leader))
+                    if (HasLeader(PartyTargetLeaderName()!))
                     {
                         (ulong groupId, PartyGroupMember requester) = PacketCodec.ParseGroupJoinRequest(packet.Body);
                         bool accept = await IsPartyBotAccountAsync(requester.Name, cancellationToken);
@@ -1346,6 +1677,30 @@ internal sealed partial class BotRunner
                                 partyHealProofMode = true;
                                 partyHolding = true;
                                 log.Info("heal proof injury phase: withholding damage until a group heal lands");
+                                break;
+                        }
+                    }
+                    break;
+                }
+                case GameMessageOpcode.ServerChat when partyMode is PartyObserverOptions movementObserver:
+                {
+                    PartyChat chat = PacketCodec.ParseServerChat(packet.Body);
+                    if (chat.Channel == ChatChannelType.Party
+                        && string.Equals(chat.FromName, movementObserver.Leader, StringComparison.OrdinalIgnoreCase))
+                    {
+                        switch (chat.Text.Trim().ToLowerInvariant())
+                        {
+                            case "movement-proof-start":
+                                partyObservedMovement.Clear();
+                                partyMovementProofStarted = true;
+                                partyMovementProofStopped = false;
+                                partyMovementProofStartedAt = DateTimeOffset.UtcNow;
+                                log.Info("PARTY OBSERVER START: recording every relayed companion movement update");
+                                break;
+                            case "movement-proof-stop":
+                                partyMovementProofStopped = true;
+                                partyMovementProofStoppedAt = DateTimeOffset.UtcNow;
+                                log.Info("PARTY OBSERVER STOP: movement-proof-stop received");
                                 break;
                         }
                     }

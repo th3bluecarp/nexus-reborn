@@ -4,6 +4,8 @@ using System.Reflection;
 using NexusForever.Game.Abstract.Entity.Movement.Spline;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Entity.Movement.Command;
+using NexusForever.Game.Static.Entity.Movement.Command.Mode;
+using NexusForever.Game.Static.Entity.Movement.Command.State;
 using NexusForever.Game.Static.Entity.Movement.Spline;
 using NexusForever.Network;
 using NexusForever.Network.World.Entity;
@@ -35,7 +37,11 @@ internal sealed record DecodedEntityCommandPacket(
     bool TimeReset,
     bool ServerControlled,
     Vector3? Position,
+    Vector3? Velocity,
+    Vector3? Move,
     Vector3? Rotation,
+    StateFlags? State,
+    ModeType? Mode,
     IReadOnlyList<string> Commands);
 
 internal sealed class EntityTracker
@@ -455,7 +461,11 @@ internal sealed class EntityTracker
 
         byte commandCount = reader.ReadByte(5);
         Vector3? position = null;
+        Vector3? velocity = null;
+        Vector3? move = null;
         Vector3? rotation = null;
+        StateFlags? state = null;
+        ModeType? mode = null;
         var decoded = new List<string>(commandCount);
         for (int i = 0; i < commandCount; i++)
         {
@@ -468,6 +478,14 @@ internal sealed class EntityTracker
             decoded.Add($"{command}({DescribeCommand(model)})");
             if (model is SetRotationCommand setRotation)
                 rotation = setRotation.Rotation;
+            else if (model is SetVelocityCommand setVelocity)
+                velocity = setVelocity.Velocity;
+            else if (model is SetMoveCommand setMove)
+                move = setMove.Move;
+            else if (model is SetStateCommand setState)
+                state = setState.State;
+            else if (model is SetModeCommand setMode)
+                mode = setMode.Mode;
             position = TrackPositionCommand(guid, model) ?? position;
         }
 
@@ -476,7 +494,8 @@ internal sealed class EntityTracker
         else if (rotation is Vector3 rotationValue && entities.TryGetValue(guid, out entity))
             entities[guid] = entity with { Rotation = rotationValue };
 
-        return new DecodedEntityCommandPacket(guid, time, timeReset, serverControlled, position, rotation, decoded);
+        return new DecodedEntityCommandPacket(guid, time, timeReset, serverControlled,
+            position, velocity, move, rotation, state, mode, decoded);
     }
 
     private static string DescribeCommand(IEntityCommandModel model)
