@@ -8166,7 +8166,10 @@ internal sealed partial class BotRunner
                         log.Info($"ENTITY COMMAND name={commandedEntity!.Name} guid={commands.Guid} time={commands.Time} reset={commands.TimeReset} serverControlled={commands.ServerControlled} commands=[{string.Join("; ", commands.Commands)}]");
                     ObservePartyEntityCommands(commands, commandedEntity);
                     if (commands.Position is Vector3 value && (commands.Guid == playerGuid || commands.Guid == controlGuid))
+                    {
+                        ObservePartyOwnAuthoritativePosition(value);
                         lastPosition = value;
+                    }
                     break;
                 }
                 case GameMessageOpcode.ServerEntityDestroy:

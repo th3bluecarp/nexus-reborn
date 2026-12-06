@@ -22,7 +22,10 @@ namespace NexusForever.Server.GroupServer.Job
                 c.ScheduleJob<GroupDirtyPositionScheduledJob>(t => t
                     .StartNow()
                     .WithSimpleSchedule(s => s
-                        .WithInterval(TimeSpan.FromSeconds(5))
+                        // Player positions are published once per second. Relay at the same cadence so
+                        // party followers can detect a refused/corrected movement within their 2 s
+                        // trail-skip and 5 s relocation deadlines.
+                        .WithInterval(TimeSpan.FromSeconds(1))
                         .RepeatForever()));
                 c.ScheduleJob<GroupInviteExpiredScheduledJob>(t => t
                     .StartNow()

@@ -61,6 +61,9 @@ internal sealed partial class BotRunner
     private int partyTrailCursor = -1;
     private DateTimeOffset? partyUnableToProgressSince;
     private DateTimeOffset partyLastTrailSkip = DateTimeOffset.MinValue;
+    private Vector3? partyAuthoritativeOwnPosition;
+    private DateTimeOffset partyAuthoritativeOwnPositionAt;
+    private bool partyMovementSentSinceAuthoritativePosition;
     private float observedLeaderSpeed;
     private uint? lastLeaderCommandTime;
     private Vector3? lastLeaderCommandPosition;
@@ -470,10 +473,15 @@ internal sealed partial class BotRunner
         bool progressed = partyTrailCursor > cursorBefore
             || Vector3.Distance(next, trailDestination.Position) + 0.05f < destinationDistance;
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        if (progressed)
-            partyUnableToProgressSince = null;
-        else
+        // Outgoing points cannot prove progress: a refused/corrected move can predict progress on every
+        // tick while the entity remains at the same server position. The one-second group position relay
+        // below clears this timer only after observing accepted movement toward the trail.
+        if (!progressed)
             partyUnableToProgressSince ??= now;
+        if (partyMovementActive
+            && partyMovementSentSinceAuthoritativePosition
+            && now - partyAuthoritativeOwnPositionAt >= PartyTrailSkipDelay)
+            partyUnableToProgressSince ??= partyAuthoritativeOwnPositionAt;
 
         if (partyUnableToProgressSince is DateTimeOffset unableSince
             && now - unableSince >= PartyRelocateDelay)
@@ -703,6 +711,29 @@ internal sealed partial class BotRunner
         partyTrailCursor = -1;
         partyUnableToProgressSince = null;
         partyLastTrailSkip = DateTimeOffset.MinValue;
+        partyAuthoritativeOwnPosition = lastPosition;
+        partyAuthoritativeOwnPositionAt = DateTimeOffset.UtcNow;
+        partyMovementSentSinceAuthoritativePosition = false;
+    }
+
+    private void ObservePartyOwnAuthoritativePosition(Vector3 position)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (partyAuthoritativeOwnPosition is Vector3 previous
+            && partyMovementActive
+            && partyMovementSentSinceAuthoritativePosition)
+        {
+            // The trail cursor is monotonic, so accepted displacement is forward progress. Comparing
+            // positions directly also remains valid while the trail destination changes around a turn.
+            if (Vector3.Distance(position, previous) > 0.05f)
+                partyUnableToProgressSince = null;
+            else
+                partyUnableToProgressSince ??= partyAuthoritativeOwnPositionAt;
+        }
+
+        partyAuthoritativeOwnPosition = position;
+        partyAuthoritativeOwnPositionAt = now;
+        partyMovementSentSinceAuthoritativePosition = false;
     }
 
     private static Vector3 AdvanceStraight(Vector3 current, Vector3 destination, float allowance)
@@ -765,6 +796,7 @@ internal sealed partial class BotRunner
                 StateFlags.Velocity | StateFlags.Move | StateFlags.Unknown100), cancellationToken);
         lastPosition = next;
         partyMovementActive = true;
+        partyMovementSentSinceAuthoritativePosition = true;
         if (DateTimeOffset.UtcNow >= nextPartyMovementLog)
         {
             log.Debug(FormattableString.Invariant(
@@ -1726,6 +1758,8 @@ internal sealed partial class BotRunner
                     {
                         partyPositions[position.Identity.CharacterId] = position;
                         partyPositionReceivedAt[position.Identity.CharacterId] = DateTimeOffset.UtcNow;
+                        if (position.Identity.CharacterId == characterId)
+                            ObservePartyOwnAuthoritativePosition(position.Position);
                     }
                     break;
                 case GameMessageOpcode.ServerGroupMemberStatUpdate:
