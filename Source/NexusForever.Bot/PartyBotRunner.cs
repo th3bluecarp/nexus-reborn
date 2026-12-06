@@ -994,8 +994,8 @@ internal sealed partial class BotRunner
         partyLastOwnSpellStart = null;
         partyLastCastResult = null;
         uint unique = spellCastId++;
-        uint spellBase = actionSetSpellSlots.GetValueOrDefault(activeActionSet, [])
-            .FirstOrDefault(candidate => candidate.BagIndex == slot)?.ObjectId ?? 0u;
+        uint spellBase = inventory.Values.FirstOrDefault(item =>
+            item.Location == InventoryLocation.Ability && item.BagIndex == slot)?.ItemId ?? 0u;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientCastSpell,
             PacketCodec.ClientCastSpell(unique, slot, targetGuid), cancellationToken);
         await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 1600 : 900), cancellationToken);
@@ -1072,7 +1072,13 @@ internal sealed partial class BotRunner
                 .Concat(slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId)));
         else
             selected = slots.Where(slot => !data.IsHealingSpellBase(slot.ObjectId) && !data.IsTauntSpellBase(slot.ObjectId));
-        return selected.Select(slot => slot.BagIndex).Distinct().ToArray();
+        return selected
+            .Select(slot => inventory.Values.FirstOrDefault(item =>
+                item.Location == InventoryLocation.Ability && item.ItemId == slot.ObjectId))
+            .Where(item => item is not null && item.BagIndex <= ushort.MaxValue)
+            .Select(item => (ushort)item!.BagIndex)
+            .Distinct()
+            .ToArray();
     }
 
     private async Task ConfigurePartyActionSetAsync(CompanionRole role, CancellationToken cancellationToken)
