@@ -373,7 +373,12 @@ namespace NexusForever.Game.Spell
                 {
                     case 2:
                         if (Caster.GetVitalValue((Vital)innateRequirement) < Parameters.SpellInfo.Entry.CasterInnateRequirementValues[i])
+                        {
+                            log.LogDebug("Spell {SpellId} refused: caster {CasterGuid} vital {Vital} is {Current}, requires {Required}.",
+                                Spell4Id, Caster.Guid, (Vital)innateRequirement, Caster.GetVitalValue((Vital)innateRequirement),
+                                Parameters.SpellInfo.Entry.CasterInnateRequirementValues[i]);
                             return GlobalSpellManager.Instance.GetFailedCastResultForVital((Vital)innateRequirement);
+                        }
                         break;
                 }
             }
@@ -384,8 +389,14 @@ namespace NexusForever.Game.Spell
                 if (innateCostType == 0)
                     continue;
 
-                if (Caster.GetVitalValue((Vital)innateCostType) < GetInnateCost(i))
+                float current = Caster.GetVitalValue((Vital)innateCostType);
+                float cost = GetInnateCost(i);
+                if (current < cost)
+                {
+                    log.LogDebug("Spell {SpellId} refused: caster {CasterGuid} vital {Vital} is {Current}, costs {Cost}.",
+                        Spell4Id, Caster.Guid, (Vital)innateCostType, current, cost);
                     return GlobalSpellManager.Instance.GetFailedCastResultForVital((Vital)innateCostType);
+                }
             }
 
             return CastResult.Ok;

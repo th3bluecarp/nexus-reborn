@@ -1001,7 +1001,7 @@ internal sealed partial class BotRunner
         await DrainWorldPacketsAsync(TimeSpan.FromMilliseconds(healing ? 1600 : 900), cancellationToken);
         string purpose = healing ? "heal" : preferTaunt ? "taunt" : "damage";
         if (partyLastCastResult is SpellCastResult refusal)
-            log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={refusal.Spell4Id}, result={refusal.Result}");
+            log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={refusal.Spell4Id}, result={refusal.Result}, focus={currentFocus?.ToString("0") ?? "not-sent"}, class-resource={currentResource1?.ToString("0") ?? "not-sent"}");
         else if (partyLastOwnSpellStart is SpellCastStart accepted)
             log.Info($"party cast attempt: purpose={purpose}, client={unique}, slot={slot}, base={spellBase}, target={targetGuid}, spell={accepted.Spell4Id}, server-cast={accepted.ServerUniqueId}, result=started");
         else

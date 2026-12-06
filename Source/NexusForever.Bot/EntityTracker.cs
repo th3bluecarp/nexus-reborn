@@ -23,6 +23,8 @@ internal sealed record TrackedEntity(
     uint? Level,
     uint? Health,
     uint? MaxHealth,
+    float? Focus,
+    float? Resource1,
     ulong? CharacterId = null,
     string? Name = null,
     ulong? GroupId = null,
@@ -371,13 +373,19 @@ internal sealed class EntityTracker
         byte statCount = reader.ReadByte(5);
         uint? level = null;
         uint? health = null;
+        float? focus = null;
+        float? resource1 = null;
         for (int i = 0; i < statCount; i++)
         {
-            (Stat stat, uint? integerValue) = ReadStat(reader);
+            (Stat stat, uint? integerValue, float? floatValue) = ReadStat(reader);
             if (stat == Stat.Level)
                 level = integerValue;
             else if (stat == Stat.Health)
                 health = integerValue;
+            else if (stat == Stat.Focus)
+                focus = floatValue;
+            else if (stat == Stat.Resource1)
+                resource1 = floatValue;
         }
 
         _ = reader.ReadUInt();
@@ -418,6 +426,8 @@ internal sealed class EntityTracker
             level,
             health,
             maxHealth,
+            focus,
+            resource1,
             player?.CharacterId,
             player?.Name,
             player?.GroupId,
@@ -659,21 +669,20 @@ internal sealed class EntityTracker
             ? (uint)value
             : null;
 
-    private static (Stat Stat, uint? IntegerValue) ReadStat(GamePacketReader reader)
+    private static (Stat Stat, uint? IntegerValue, float? FloatValue) ReadStat(GamePacketReader reader)
     {
         Stat stat = reader.ReadEnum<Stat>(5);
         StatType type = reader.ReadEnum<StatType>(2);
         switch (type)
         {
             case StatType.Integer:
-                return (stat, reader.ReadUInt());
+                return (stat, reader.ReadUInt(), null);
             case StatType.Float:
-                _ = reader.ReadSingle();
-                return (stat, null);
+                return (stat, null, reader.ReadSingle());
             case StatType.Data:
                 _ = reader.ReadUInt();
                 _ = reader.ReadUInt();
-                return (stat, null);
+                return (stat, null, null);
             default:
                 throw new InvalidDataException($"Unknown stat type {(int)type}.");
         }

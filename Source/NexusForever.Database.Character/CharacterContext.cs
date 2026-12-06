@@ -2594,6 +2594,89 @@ namespace NexusForever.Database.Character
                         ModType = 0,
                         Value = 100,
                         Note = "Class - Spellslinger - Base Spell Power Cap"
+                    },
+                    // These Focus rows existed in the original base-property data but were omitted when the
+                    // table was rebuilt in 2023. Focus-cost spells are otherwise permanently unusable.
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 3,
+                        Property = 5,
+                        ModType = 0,
+                        Value = 1000,
+                        Note = "Class - Esper - Base Focus Pool"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 4,
+                        Property = 5,
+                        ModType = 0,
+                        Value = 1000,
+                        Note = "Class - Medic - Base Focus Pool"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 7,
+                        Property = 5,
+                        ModType = 0,
+                        Value = 1000,
+                        Note = "Class - Spellslinger - Base Focus Pool"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 3,
+                        Property = 107,
+                        ModType = 0,
+                        Value = 0.005f,
+                        Note = "Class - Esper - Focus Recovery Rate In Combat"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 4,
+                        Property = 107,
+                        ModType = 0,
+                        Value = 0.005f,
+                        Note = "Class - Medic - Base Focus Recovery Rate In Combat"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 7,
+                        Property = 107,
+                        ModType = 0,
+                        Value = 0.005f,
+                        Note = "Class - Spellslinger - Focus Recovery Rate In Combat"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 3,
+                        Property = 108,
+                        ModType = 0,
+                        Value = 0.02f,
+                        Note = "Class - Esper - Focus Recovery Rate Out of Combat"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 4,
+                        Property = 108,
+                        ModType = 0,
+                        Value = 0.02f,
+                        Note = "Class - Medic - Base Focus Recovery Rate Out of Combat"
+                    },
+                    new PropertyBaseModel
+                    {
+                        Type = 1,
+                        Subtype = 7,
+                        Property = 108,
+                        ModType = 0,
+                        Value = 0.02f,
+                        Note = "Class - Spellslinger - Focus Recovery Rate Out of Combat"
                     });
             });
 

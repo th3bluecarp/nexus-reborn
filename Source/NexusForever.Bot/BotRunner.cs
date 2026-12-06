@@ -201,6 +201,7 @@ internal sealed partial class BotRunner
     private uint combatTargetHealthGained;
     private uint combatTargetHealthGains;
     private float? currentResource1;
+    private float? currentFocus;
     private uint? currentShield;
     // units whose spell hit the bot (health or shield), with the time of the last hit: what is still fighting the bot when its
     // target dies. Read from the damage results, so a friendly unit that casts on the bot is never taken for an attacker
@@ -8144,6 +8145,10 @@ internal sealed partial class BotRunner
                             currentHealth = health;
                         if (entity.MaxHealth is uint maxHealth)
                             currentMaxHealth = maxHealth;
+                        if (entity.Focus is float focus)
+                            currentFocus = focus;
+                        if (entity.Resource1 is float resource1)
+                            currentResource1 = resource1;
                         if (resurrectionRecoveryActive)
                         {
                             botDied = false;
@@ -8346,8 +8351,13 @@ internal sealed partial class BotRunner
                     try
                     {
                         EntityStatFloat update = PacketCodec.ParseEntityStatFloat(packet.Body);
-                        if (update.UnitId == playerGuid && update.Stat == Stat.Resource1)
-                            currentResource1 = update.Value;
+                        if (update.UnitId == playerGuid)
+                        {
+                            if (update.Stat == Stat.Resource1)
+                                currentResource1 = update.Value;
+                            else if (update.Stat == Stat.Focus)
+                                currentFocus = update.Value;
+                        }
                     }
                     catch (Exception)
                     {

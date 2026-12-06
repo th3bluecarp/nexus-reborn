@@ -443,6 +443,10 @@ namespace NexusForever.Game.Entity
             CalculateDefaultProperties();
             SetBaseCharacterProperties();
 
+            // Login already restores the other transient movement/class resources above. Restore the shared
+            // spell resource too so characters created while the Focus seed rows were missing can cast again.
+            Focus = GetPropertyValue(Property.BaseFocusPool);
+
             MaxInterruptArmour = 0;
 
             scriptCollection = ScriptManager.Instance.InitialiseOwnedCollection<IPlayer>(this);
