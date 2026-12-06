@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NexusForever.API.Character.Client;
 using NexusForever.Database.Group;
@@ -10,8 +9,6 @@ namespace NexusForever.Server.GroupServer.Character
 {
     public class CharacterManager
     {
-        private static readonly ConcurrentDictionary<Identity, SemaphoreSlim> materialisationLocks = [];
-
         private readonly Dictionary<Identity, Character> _characterCache = [];
         private readonly Dictionary<IdentityName, Character> _characterNameCache = [];
 
@@ -112,9 +109,7 @@ namespace NexusForever.Server.GroupServer.Character
         /// </summary>
         private async Task<CharacterModel> MaterialiseCharacterAsync(Identity identity, API.Model.Character.Character apiCharacter = null)
         {
-            SemaphoreSlim materialisationLock = materialisationLocks.GetOrAdd(identity, _ => new SemaphoreSlim(1, 1));
-            await materialisationLock.WaitAsync();
-            try
+            return await CharacterUpdateLock.ExecuteMaterialisationAsync(identity, async () =>
             {
                 // Commit only the replica in a separate scope. The caller's context can already contain
                 // a partly-built group, and saving it here would break that handler's transaction boundary.
@@ -135,11 +130,7 @@ namespace NexusForever.Server.GroupServer.Character
                 }
 
                 return await _characterRepository.GetCharacterAsync(identity.Id, identity.RealmId);
-            }
-            finally
-            {
-                materialisationLock.Release();
-            }
+            });
         }
 
         private Character InitialiseCharacter(CharacterModel model)

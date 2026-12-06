@@ -446,7 +446,9 @@ namespace NexusForever.Game.Entity
 
             // Login already restores the other transient movement/class resources above. Restore the shared
             // spell resource too so characters created while the Focus seed rows were missing can cast again.
-            Focus = GetPropertyValue(Property.BaseFocusPool);
+            float focusPool = GetPropertyValue(Property.BaseFocusPool);
+            if (focusPool > 0f && Focus <= 0f)
+                Focus = focusPool;
 
             MaxInterruptArmour = 0;
 

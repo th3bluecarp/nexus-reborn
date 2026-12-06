@@ -28,13 +28,17 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
             if (!IsPropertyValid(message.Property))
                 return;
 
-            var character = await _characterManager.GetCharacterRemoteAsync(message.Identity.ToGroupIdentity());
-            if (character == null)
-                return;
+            Identity identity = message.Identity.ToGroupIdentity();
+            await CharacterUpdateLock.ExecuteAsync(identity, async () =>
+            {
+                var character = await _characterManager.GetCharacterRemoteAsync(identity);
+                if (character == null)
+                    return;
 
-            character.SetProperty(message.Property, message.Value);
+                character.SetProperty(message.Property, message.Value);
 
-            await _groupContext.SaveChangesAsync();
+                await _groupContext.SaveChangesAsync();
+            });
         }
 
         private static bool IsPropertyValid(Property property)
