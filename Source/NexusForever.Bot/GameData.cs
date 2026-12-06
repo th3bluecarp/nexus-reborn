@@ -2004,16 +2004,19 @@ internal sealed class BotGameData
             if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
                 return true;
 
-            IEnumerable<uint> proxySpells = effect.EffectType switch
+            uint[] proxySpells = effect.EffectType switch
             {
-                SpellEffectType.Proxy => [effect.DataBits00, effect.DataBits01],
+                SpellEffectType.Proxy => effect.TickTime > 0u ? [effect.DataBits01] : [effect.DataBits00],
                 SpellEffectType.ProxyLinearAE => [effect.DataBits00],
                 SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
                     [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
                 _ => []
             };
-            if (proxySpells.Where(id => id != 0u && spells.GetEntry(id) is not null)
-                .Any(id => SpellHasHealingEffect(id, visited)))
+            uint[] executable = proxySpells.Where(id => id != 0u && spells.GetEntry(id) is not null).ToArray();
+            bool healingProxy = effect.EffectType == SpellEffectType.ProxyRandomExclusive
+                ? executable.Length > 0 && executable.All(id => SpellHasHealingEffect(id, new HashSet<uint>(visited)))
+                : executable.Any(id => SpellHasHealingEffect(id, visited));
+            if (healingProxy)
                 return true;
         }
         return false;

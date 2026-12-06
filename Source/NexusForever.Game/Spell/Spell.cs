@@ -646,16 +646,30 @@ namespace NexusForever.Game.Spell
             if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
                 return true;
 
-            IEnumerable<uint> proxySpellIds = effect.EffectType switch
+            uint[] proxySpellIds = effect.EffectType switch
             {
-                SpellEffectType.Proxy => [effect.DataBits00, effect.DataBits01],
+                SpellEffectType.Proxy => effect.TickTime > 0u ? [effect.DataBits01] : [effect.DataBits00],
                 SpellEffectType.ProxyLinearAE => [effect.DataBits00],
                 SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
                     [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
                 _ => []
             };
             ISpellInfoManager spellInfoManager = LegacyServiceProvider.Provider.GetService<ISpellInfoManager>();
-            foreach (uint spell4Id in proxySpellIds.Where(id => id != 0u && visited.Add(id)))
+            uint[] executable = proxySpellIds.Where(id => id != 0u).ToArray();
+            if (effect.EffectType == SpellEffectType.ProxyRandomExclusive)
+            {
+                if (executable.Length == 0)
+                    return false;
+                return executable.All(spell4Id =>
+                {
+                    var branchVisited = new HashSet<uint>(visited);
+                    if (!branchVisited.Add(spell4Id))
+                        return false;
+                    ISpellInfo child = spellInfoManager.GetSpellInfo(spell4Id);
+                    return child?.Effects.Any(childEffect => EffectTreeContainsHeal(childEffect, branchVisited)) == true;
+                });
+            }
+            foreach (uint spell4Id in executable.Where(visited.Add))
             {
                 ISpellInfo child = spellInfoManager.GetSpellInfo(spell4Id);
                 if (child?.Effects.Any(childEffect => EffectTreeContainsHeal(childEffect, visited)) == true)
