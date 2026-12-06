@@ -530,16 +530,26 @@ internal sealed partial class BotRunner
             return;
         if (commands.Rotation is Vector3 rotation)
             observedLeaderRotation = rotation;
+        bool commandVelocityObserved = false;
+        if (commands.Velocity is Vector3 velocity)
+        {
+            commandVelocityObserved = true;
+            float speed = velocity.Length();
+            if (float.IsFinite(speed) && speed <= 25f)
+                observedLeaderSpeed = speed >= 0.5f ? speed : 0f;
+        }
         if (commands.Position is Vector3 position)
         {
-            if (lastLeaderCommandTime is uint previousTime && lastLeaderCommandPosition is Vector3 previousPosition)
+            if (!commandVelocityObserved
+                && lastLeaderCommandTime is uint previousTime
+                && lastLeaderCommandPosition is Vector3 previousPosition)
             {
                 uint elapsedMs = unchecked(commands.Time - previousTime);
                 if (elapsedMs is >= 20u and <= 5000u)
                 {
                     float speed = Vector3.Distance(previousPosition, position) * 1000f / elapsedMs;
                     if (float.IsFinite(speed) && speed is >= 0.5f and <= 25f)
-                        observedLeaderSpeed = speed;
+                        UpdateFallbackLeaderSpeed(speed);
                 }
             }
             lastLeaderCommandTime = commands.Time;
@@ -559,13 +569,6 @@ internal sealed partial class BotRunner
                 ResetLeaderTrail();
             else
             {
-                double seconds = (now - previous.ReceivedAt).TotalSeconds;
-                if (distance >= 0.1f && seconds > 0.01d)
-                {
-                    float speed = distance / (float)seconds;
-                    if (float.IsFinite(speed) && speed is >= 0.5f and <= 25f)
-                        observedLeaderSpeed = speed;
-                }
                 if (distance < 0.1f)
                     return;
             }
@@ -577,6 +580,15 @@ internal sealed partial class BotRunner
             leaderTrail.RemoveRange(0, remove);
             partyTrailCursor = Math.Max(-1, partyTrailCursor - remove);
         }
+    }
+
+    private void UpdateFallbackLeaderSpeed(float sample)
+    {
+        // If an older client omits velocity and position/time is the fallback, smoothing prevents the
+        // server's alternating relay batches from becoming 6/10 m/s follower speed jerks.
+        observedLeaderSpeed = observedLeaderSpeed <= 0f
+            ? sample
+            : observedLeaderSpeed + (sample - observedLeaderSpeed) * 0.25f;
     }
 
     private TrailDestination FindTrailDestination(Vector3 leaderPosition, Vector3 fallbackDirection)
@@ -709,9 +721,9 @@ internal sealed partial class BotRunner
 
     private float FollowSpeed(float leaderDistance, float destinationDistance)
     {
-        float speed = observedLeaderSpeed is >= 2f and <= 12f ? observedLeaderSpeed : 8f;
+        float speed = observedLeaderSpeed is >= 2f and <= 25f ? observedLeaderSpeed : 8f;
         if (leaderDistance > 15f)
-            speed = MathF.Max(12f, speed * 1.5f);
+            speed = MathF.Min(25f, MathF.Max(12f, speed * 1.5f));
         if (destinationDistance < 1f)
             speed = MathF.Min(speed, 3f);
         return speed;
