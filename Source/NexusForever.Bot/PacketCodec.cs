@@ -44,7 +44,10 @@ internal sealed record SpellGoResult(
     bool Killed,
     CombatResult Result,
     DamageType DamageType);
-internal sealed record SpellGoInfo(uint ServerUniqueId, IReadOnlyList<SpellGoResult> Results);
+internal sealed record SpellGoInfo(
+    uint ServerUniqueId,
+    IReadOnlyList<uint> TargetIds,
+    IReadOnlyList<SpellGoResult> Results);
 internal sealed record EntityStatFloat(uint UnitId, Stat Stat, float Value);
 internal sealed record SpellCastResult(uint ClientUniqueId, uint Spell4Id, CastResult Result);
 internal sealed record ActionSetSlot(ushort BagIndex, ShortcutType ShortcutType, uint ObjectId);
@@ -547,20 +550,23 @@ internal static class PacketCodec
     });
 
     /// <summary>
-    /// The damage and heal results of a ServerSpellGo (ServerSpellGo.Write, TargetInfo, EffectInfo, SpellEffectResult): per
-    /// target and effect the raw amount, what absorbs and the shield took and what reached health. A multi-phase spell sends
-    /// its earlier results again with every phase; the caller tells them apart by EffectUniqueId.
+    /// The target ids plus damage and heal results of a ServerSpellGo (ServerSpellGo.Write, TargetInfo, EffectInfo,
+    /// SpellEffectResult). Target ids cover non-damage effects too; damage results include the raw amount, what absorbs and
+    /// the shield took and what reached health. A multi-phase spell sends earlier results again with every phase; the caller
+    /// tells them apart by EffectUniqueId.
     /// </summary>
     public static SpellGoInfo ParseSpellGo(byte[] body) => Read(body, reader =>
     {
         uint serverUniqueId = reader.ReadUInt();
         _ = reader.ReadBit();
         _ = reader.ReadVector3();
+        var targetIds = new List<uint>();
         var results = new List<SpellGoResult>();
         byte targets = reader.ReadByte();
         for (int target = 0; target < targets; target++)
         {
             uint unitId = reader.ReadUInt();
+            targetIds.Add(unitId);
             _ = reader.ReadByte();
             _ = reader.ReadByte();
             _ = reader.ReadUShort();
@@ -597,7 +603,7 @@ internal static class PacketCodec
                 results.Add(new SpellGoResult(unitId, effectId, effectUniqueId, raw, absorbed, shield, amount, overkill, killed, result, damageType));
             }
         }
-        return new SpellGoInfo(serverUniqueId, results);
+        return new SpellGoInfo(serverUniqueId, targetIds, results);
     });
 
     public static SpellCastStart ParseSpellConfirmCast(byte[] body) => Read(body, reader =>

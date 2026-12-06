@@ -1,6 +1,7 @@
 ﻿using NexusForever.Game.Abstract.Combat;
 using NexusForever.Game.Abstract.Spell;
 using NexusForever.Game.Abstract.Spell.Proc;
+using NexusForever.Game.Abstract.Spell.Event;
 using NexusForever.Game.Combat.CrowdControl;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.Spell;
@@ -113,6 +114,12 @@ namespace NexusForever.Game.Abstract.Entity
         /// Cast a <see cref="ISpell"/> with the supplied <see cref="ISpellParameters"/>.
         /// </summary>
         void CastSpell(ISpellParameters parameters);
+
+        /// <summary>
+        /// Schedule spell work whose lifetime is independent of the initiating cast.
+        /// Periodic proxy HoTs/DoTs use this so an instant cast can finish normally.
+        /// </summary>
+        void EnqueueDetachedSpellEvent(ISpellEvent spellEvent);
 
         /// <summary>
         /// Cancel any <see cref="ISpell"/>'s that are interrupted by movement.

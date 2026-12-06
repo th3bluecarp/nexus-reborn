@@ -13,6 +13,7 @@ using NexusForever.Game.Abstract.Entity.Movement;
 using NexusForever.Game.Abstract.Entity.Stat;
 using NexusForever.Game.Abstract.Group;
 using NexusForever.Game.Abstract.Spell;
+using NexusForever.Game.Abstract.Spell.Event;
 using NexusForever.Game.Abstract.Spell.Info;
 using NexusForever.Game.Abstract.Spell.Proc;
 using NexusForever.Game.Abstract.Spell.Target;
@@ -20,6 +21,7 @@ using NexusForever.Game.Combat;
 using NexusForever.Game.Combat.CrowdControl;
 using NexusForever.Game.Prerequisite;
 using NexusForever.Game.Spell;
+using NexusForever.Game.Spell.Event;
 using NexusForever.Game.Static;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Game.Static.PublicEvent;
@@ -115,6 +117,7 @@ namespace NexusForever.Game.Entity
 
         private readonly List<ISpell> pendingSpells = [];
         private readonly Dictionary<uint, ISpell> spells = [];
+        private readonly ISpellEventManager detachedSpellEvents = new SpellEventManager();
 
         private readonly Dictionary<Property, Dictionary</*spell4Id*/uint, ISpellPropertyModifier>> spellProperties = [];
 
@@ -147,6 +150,8 @@ namespace NexusForever.Game.Entity
         {
             base.Dispose();
 
+            detachedSpellEvents.CancelEvents();
+
             foreach (ISpell spell in spells.Values)
                 spell.Dispose();
         }
@@ -169,6 +174,18 @@ namespace NexusForever.Game.Entity
                 spells.Add(spell.CastingId, spell);
 
             pendingSpells.Clear();
+
+            // Long-lived periodic proxy effects are deliberately not owned by the initiating cast. Updating
+            // them here lets an instant HoT/DoT cast finish and be recast while its bounded ticks continue.
+            try
+            {
+                detachedSpellEvents.Update(lastTick);
+            }
+            catch (Exception ex)
+            {
+                log.Error(ex, $"Detached periodic spell timeline of {Guid} (creature {CreatureId}) failed and was cancelled.");
+                detachedSpellEvents.CancelEvents();
+            }
 
             foreach (ISpell spell in spells.Values)
             {
@@ -360,7 +377,7 @@ namespace NexusForever.Game.Entity
         /// </summary>
         public ISpell GetSpellBySpellId(uint spellId)
         {
-            return spells.Values.SingleOrDefault(s => s.Spell4Id == spellId);
+            return spells.Values.FirstOrDefault(s => s.Spell4Id == spellId);
         }
 
         /// <summary>
@@ -368,7 +385,12 @@ namespace NexusForever.Game.Entity
         /// </summary>
         public ISpell GetSpellByBaseSpellId(uint baseSpellId)
         {
-            return spells.Values.SingleOrDefault(s => s.Parameters.SpellInfo.BaseInfo.Entry.Id == baseSpellId);
+            return spells.Values.FirstOrDefault(s => s.Parameters.SpellInfo.BaseInfo.Entry.Id == baseSpellId);
+        }
+
+        public void EnqueueDetachedSpellEvent(ISpellEvent spellEvent)
+        {
+            detachedSpellEvents.EnqueueEvent(spellEvent);
         }
 
         /// <summary>

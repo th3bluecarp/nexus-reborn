@@ -55,6 +55,7 @@ namespace NexusForever.Game.Spell.Effect.Handler
                 int threat = (int)Math.Min(Math.Max(1u, healed / 2u), int.MaxValue / 2u);
                 foreach (IUnitEntity hostile in caster.GetVisible().OfType<IUnitEntity>().Where(unit =>
                     unit != caster && unit != target && (unit.Type is EntityType.NonPlayer or EntityType.AiTurret)
+                    && caster.IsAlive && unit.CanAttack(caster)
                     && unit.CanAttack(target)
                     && unit.ThreatManager.GetHostile(target.Guid) != null))
                     hostile.ThreatManager.UpdateThreat(caster, threat);

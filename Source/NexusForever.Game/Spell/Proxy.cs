@@ -77,7 +77,7 @@ namespace NexusForever.Game.Spell
 
             if (!CanCast)
             {
-                ScheduleCancelOnlyFinish(events, duration, tickTime);
+                FinishDetachedProxyEffect(ownsPeriodicTimeline);
                 return;
             }
 
@@ -90,7 +90,7 @@ namespace NexusForever.Game.Spell
             {
                 if (missingProxySpellsLogged.Add(castId))
                     log.Warn($"Proxy of spell {ParentSpell.Spell4Id} names spell {castId}, which is not in the Spell4 table; skipped.");
-                ScheduleCancelOnlyFinish(events, duration, tickTime);
+                FinishDetachedProxyEffect(ownsPeriodicTimeline);
                 return;
             }
 
@@ -107,15 +107,24 @@ namespace NexusForever.Game.Spell
                 // 250 ms proxy tick). Bound those ticks by the parent. A row with neither lifetime keeps the
                 // historical one delayed execution instead of pinning the parent spell alive forever.
                 int executions = duration > 0u ? (int)(duration / tickTime) : 1;
+                bool tiedToActiveCast = ParentSpell.CastMethod is CastMethod.Channeled or CastMethod.ChanneledField;
                 for (int i = 1; i <= executions; i++)
                 {
-                    events.EnqueueEvent(new SpellEvent(tickTime * i / 1000d, () =>
+                    var spellEvent = new SpellEvent(tickTime * i / 1000d, () =>
                     {
-                        caster.CastSpell(Data.PeriodicSpellId, proxyParameters);
-                    }));
+                        if (caster.IsAlive && Target.IsAlive)
+                            caster.CastSpell(Data.PeriodicSpellId, proxyParameters);
+                    });
+                    if (tiedToActiveCast)
+                        events.EnqueueEvent(spellEvent);
+                    else
+                        caster.EnqueueDetachedSpellEvent(spellEvent);
                 }
 
-                ScheduleCancelOnlyFinish(events, duration, tickTime);
+                // A periodic Proxy effect carries no persistent state of its own. Its child casts now own the
+                // bounded timeline, so finalise this effect immediately instead of retaining the parent cast for
+                // the whole HoT/DoT duration. Channeled ticks remain on the cast event queue and cancel with it.
+                FinishDetachedProxyEffect(ownsPeriodicTimeline);
             }
             else
                 caster.CastSpell(Data.SpellId, proxyParameters);
@@ -136,17 +145,10 @@ namespace NexusForever.Game.Spell
             return duration;
         }
 
-        private void ScheduleCancelOnlyFinish(ISpellEventManager events, uint duration, double tickTime)
+        private void FinishDetachedProxyEffect(bool ownsPeriodicTimeline)
         {
-            if (tickTime <= 0d || ParentSpell.CastMethod == CastMethod.Aura
-                || !Data.Entry.Flags.HasFlag(SpellEffectFlags.CancelOnly))
-                return;
-
-            // Finish only this effect after its last scheduled tick. Finishing the whole parent here would cancel
-            // sibling proxies and delayed effects whose timelines are longer. This cleanup is also scheduled when
-            // a prerequisite rejects the child or its Spell4 row is missing.
-            double finishAfter = duration > 0u ? duration : tickTime;
-            events.EnqueueEvent(new SpellEvent(finishAfter / 1000d, effectInfo.Finish));
+            if (ownsPeriodicTimeline)
+                effectInfo.Finish();
         }
     }
 }

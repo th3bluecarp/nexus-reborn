@@ -1523,7 +1523,9 @@ internal sealed partial class BotRunner
     private sealed record FocusedCastObservation(
         SpellCastStart Root,
         IReadOnlyList<SpellCastStart> Starts,
-        IReadOnlyList<SpellGoResult> Results);
+        IReadOnlyList<SpellGoResult> Results,
+        IReadOnlyDictionary<uint, List<uint>> TargetIdsByServerId,
+        IReadOnlySet<uint> FinishedServerIds);
 
     private async Task RunReviewProofAsync(ReviewProofOptions proof, CancellationToken cancellationToken)
     {
@@ -1552,28 +1554,35 @@ internal sealed partial class BotRunner
         const uint selfSpell4 = 41398u;
         const uint healSpellBase = 19030u; // Mind Over Body
         const uint healSpell4 = 32820u;
-        foreach (uint spellBase in new[] { selfSpellBase, healSpellBase })
+        const uint proxyTargetSpellBase = 8479u; // [TEST] zzzOLD_WarriorBuilder_S
+        const uint proxyTargetSpell4 = 16579u;
+        const uint selfMechanicProxyChildSpell4 = 16583u;
+        const uint hotSpell4 = 49802u;
+        foreach (uint spellBase in new[] { selfSpellBase, healSpellBase, proxyTargetSpellBase })
         {
             if (partyKnownSpellBases.Contains(spellBase))
                 continue;
             await SendCheatAsync($"!spell add {spellBase}", cancellationToken);
             await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
         }
-        if (!partyKnownSpellBases.Contains(selfSpellBase) || !partyKnownSpellBases.Contains(healSpellBase))
-            throw new BotFailureException("focused review proof could not learn Field Probes and Mind Over Body");
+        if (!partyKnownSpellBases.Contains(selfSpellBase)
+            || !partyKnownSpellBases.Contains(healSpellBase)
+            || !partyKnownSpellBases.Contains(proxyTargetSpellBase))
+            throw new BotFailureException("focused review proof could not learn its target-safety spells");
 
-        uint[] actionSet = [selfSpellBase, healSpellBase, 0u, 0u, 0u, 0u, 0u, 0u];
+        uint[] actionSet = [selfSpellBase, healSpellBase, proxyTargetSpellBase, 0u, 0u, 0u, 0u, 0u];
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientRequestActionSetChanges,
             PacketCodec.ClientPartyActionSet(activeActionSet, actionSet), cancellationToken);
         await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
         ushort selfBag = FindAbilityBag(selfSpellBase);
         ushort healBag = FindAbilityBag(healSpellBase);
+        ushort proxyTargetBag = FindAbilityBag(proxyTargetSpellBase);
 
         log.Info($"TARGET SAFETY PROOF: hostile selected guid={hostile.Guid}, creature={proof.CreatureId}; casting self-only Field Probes and heal Mind Over Body with that hostile id");
         FocusedCastObservation self = await ObserveFocusedCastAsync(selfBag, selfSpell4, hostile.Guid, TimeSpan.FromSeconds(4), cancellationToken);
         SpellCastStart? selfProxy = self.Starts.FirstOrDefault(start => start.Spell4Id is 41404u or 55046u);
         bool selfPass = self.Root.PrimaryTargetId == playerGuid
-            && selfProxy is { PrimaryTargetId: var proxyTarget } && proxyTarget == playerGuid
+            && selfProxy is { PrimaryTargetId: var selfProxyTarget } && selfProxyTarget == playerGuid
             && self.Starts.All(start => start.PrimaryTargetId != hostile.Guid)
             && self.Results.All(result => result.TargetId != hostile.Guid);
         if (!selfPass)
@@ -1588,6 +1597,49 @@ internal sealed partial class BotRunner
         if (hostileHealResults != 0 || hostileHealthAfter > hostileHealthBefore)
             throw new BotFailureException($"TARGET SAFETY PROOF FAIL heal: hostile heal results={hostileHealResults}, health {hostileHealthBefore}->{hostileHealthAfter}");
         log.Info($"TARGET SAFETY HEAL PASS: Mind Over Body hostile target={hostile.Guid}, hostile heal effects={hostileHealResults}, hostile health={hostileHealthBefore}->{hostileHealthAfter}");
+
+        if (hostile.Position is not Vector3 hostilePosition)
+            throw new BotFailureException("TARGET SAFETY PROOF FAIL proxy: hostile has no visible position");
+        if (Vector3.Distance(lastPosition, hostilePosition) > 6f)
+        {
+            Vector3 away = lastPosition - hostilePosition;
+            away.Y = 0f;
+            if (away.LengthSquared() < 0.01f)
+                away = Vector3.UnitX;
+            Vector3 nearby = hostilePosition + Vector3.Normalize(away) * 5f;
+            nearby.Y = hostilePosition.Y;
+            await SendTeleportAsync(PacketCodec.TeleportCommand(nearby), includeWorld: false, cancellationToken);
+            await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+        FocusedCastObservation proxyObservation = await ObserveFocusedCastAsync(proxyTargetBag, proxyTargetSpell4,
+            hostile.Guid, TimeSpan.FromSeconds(3), cancellationToken);
+        SpellCastStart? selfMechanicChild = proxyObservation.Starts.FirstOrDefault(start => start.Spell4Id == selfMechanicProxyChildSpell4);
+        List<uint>? childTargets = null;
+        if (selfMechanicChild is not null)
+            proxyObservation.TargetIdsByServerId.TryGetValue(selfMechanicChild.ServerUniqueId, out childTargets);
+        IReadOnlyList<uint> proxyChildTargets = childTargets ?? [];
+        if (selfMechanicChild?.PrimaryTargetId != hostile.Guid
+            || proxyChildTargets.Count == 0
+            || proxyChildTargets.Any(targetId => targetId != hostile.Guid))
+            throw new BotFailureException($"TARGET SAFETY PROOF FAIL proxy: childTarget={selfMechanicChild?.PrimaryTargetId.ToString() ?? "none"}, hostile={hostile.Guid}, child ServerSpellGo targets=[{string.Join(",", proxyChildTargets)}]");
+        log.Info($"TARGET SAFETY PROXY PASS: root Spell4 {proxyTargetSpell4} target={proxyObservation.Root.PrimaryTargetId}; Self-mechanic proxy child Spell4 {selfMechanicProxyChildSpell4} target={selfMechanicChild.PrimaryTargetId}, ServerSpellGo target={hostile.Guid}, caster={playerGuid}");
+
+        // This real, instant spell owns a six-second periodic heal effect, but its deprecated action-bar row has a
+        // gameplay prerequisite for Warrior Overdrive (Prerequisite 19750, active Spell4 42908). Establish that
+        // table-defined stance, then use the server's exact-spell test command to isolate the lifetime under review
+        // and recast while the first timeline is still ticking.
+        await SendCheatAsync("!spell cast spell 42908", cancellationToken);
+        await DrainWorldPacketsAsync(TimeSpan.FromSeconds(1), cancellationToken);
+        FocusedCastObservation firstHot = await ObserveFocusedServerCastAsync(hotSpell4, TimeSpan.FromSeconds(2), cancellationToken);
+        if (!firstHot.FinishedServerIds.Contains(firstHot.Root.ServerUniqueId))
+            throw new BotFailureException($"HOT RECAST PROOF FAIL: first root {firstHot.Root.ServerUniqueId} remained active for the periodic duration");
+        FocusedCastObservation secondHot = await ObserveFocusedServerCastAsync(hotSpell4, TimeSpan.FromSeconds(7), cancellationToken);
+        if (!secondHot.FinishedServerIds.Contains(secondHot.Root.ServerUniqueId))
+            throw new BotFailureException($"HOT RECAST PROOF FAIL: second root {secondHot.Root.ServerUniqueId} remained active for the periodic duration");
+        int hotTicks = firstHot.Starts.Concat(secondHot.Starts).Count(start => start.Spell4Id == 49811u);
+        if (hotTicks < 8)
+            throw new BotFailureException($"HOT RECAST PROOF FAIL: only {hotTicks} periodic child starts observed across overlapping casts");
+        log.Info($"HOT RECAST PROOF PASS: Defense Grid roots {firstHot.Root.ServerUniqueId}/{secondHot.Root.ServerUniqueId} both finished before their 6s timelines; overlapping child starts={hotTicks}; no exception");
 
         await ProvePeriodicProxyAsync(35605u, 35794u, 32, TimeSpan.FromSeconds(12), "Water Twister parent ChannelMaxTime=8000ms, proxy duration=0, tick=250ms", cancellationToken);
         await ProvePeriodicProxyAsync(42439u, 42436u, 4, TimeSpan.FromSeconds(4), "Blight Grasp proxy duration=1000ms, tick=250ms", cancellationToken);
@@ -1618,6 +1670,8 @@ internal sealed partial class BotRunner
         var starts = new List<SpellCastStart>();
         var trackedServerIds = new HashSet<uint>();
         var results = new List<SpellGoResult>();
+        var targetIdsByServerId = new Dictionary<uint, List<uint>>();
+        var finishedServerIds = new HashSet<uint>();
         DateTimeOffset deadline = DateTimeOffset.UtcNow + observeFor;
         while (DateTimeOffset.UtcNow < deadline)
         {
@@ -1639,12 +1693,76 @@ internal sealed partial class BotRunner
             {
                 SpellGoInfo go = PacketCodec.ParseSpellGo(packet.Body);
                 if (trackedServerIds.Contains(go.ServerUniqueId))
+                {
                     results.AddRange(go.Results);
+                    if (!targetIdsByServerId.TryGetValue(go.ServerUniqueId, out List<uint>? serverTargets))
+                        targetIdsByServerId.Add(go.ServerUniqueId, serverTargets = []);
+                    serverTargets.AddRange(go.TargetIds);
+                }
+            }
+            else if (packet.Opcode == GameMessageOpcode.ServerSpellFinish)
+            {
+                uint serverUniqueId = PacketCodec.ParseSpellFinish(packet.Body);
+                if (trackedServerIds.Contains(serverUniqueId))
+                    finishedServerIds.Add(serverUniqueId);
             }
         }
         if (root is null)
             throw new BotFailureException($"focused review proof Spell4 {spell4Id} did not start");
-        return new FocusedCastObservation(root, starts, results);
+        return new FocusedCastObservation(root, starts, results, targetIdsByServerId, finishedServerIds);
+    }
+
+    private async Task<FocusedCastObservation> ObserveFocusedServerCastAsync(
+        uint spell4Id,
+        TimeSpan observeFor,
+        CancellationToken cancellationToken)
+    {
+        await SendCheatAsync($"!spell cast spell {spell4Id}", cancellationToken);
+
+        SpellCastStart? root = null;
+        var starts = new List<SpellCastStart>();
+        var trackedServerIds = new HashSet<uint>();
+        var results = new List<SpellGoResult>();
+        var targetIdsByServerId = new Dictionary<uint, List<uint>>();
+        var finishedServerIds = new HashSet<uint>();
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + observeFor;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            ProtocolPacket? packet = await TryReadWorldPacketAsync(deadline - DateTimeOffset.UtcNow, cancellationToken);
+            if (packet is null)
+                break;
+            if (packet.Opcode == GameMessageOpcode.ServerSpellStart)
+            {
+                SpellCastStart start = PacketCodec.ParseSpellStart(packet.Body);
+                if (start.CasterId == playerGuid && (start.Spell4Id == spell4Id || start.RootSpell4Id == spell4Id))
+                {
+                    starts.Add(start);
+                    trackedServerIds.Add(start.ServerUniqueId);
+                    if (start.Spell4Id == spell4Id)
+                        root ??= start;
+                }
+            }
+            else if (packet.Opcode == GameMessageOpcode.ServerSpellGo)
+            {
+                SpellGoInfo go = PacketCodec.ParseSpellGo(packet.Body);
+                if (trackedServerIds.Contains(go.ServerUniqueId))
+                {
+                    results.AddRange(go.Results);
+                    if (!targetIdsByServerId.TryGetValue(go.ServerUniqueId, out List<uint>? serverTargets))
+                        targetIdsByServerId.Add(go.ServerUniqueId, serverTargets = []);
+                    serverTargets.AddRange(go.TargetIds);
+                }
+            }
+            else if (packet.Opcode == GameMessageOpcode.ServerSpellFinish)
+            {
+                uint serverUniqueId = PacketCodec.ParseSpellFinish(packet.Body);
+                if (trackedServerIds.Contains(serverUniqueId))
+                    finishedServerIds.Add(serverUniqueId);
+            }
+        }
+        if (root is null)
+            throw new BotFailureException($"focused review proof server cast Spell4 {spell4Id} did not start");
+        return new FocusedCastObservation(root, starts, results, targetIdsByServerId, finishedServerIds);
     }
 
     private async Task ProvePeriodicProxyAsync(
@@ -1660,12 +1778,9 @@ internal sealed partial class BotRunner
         int ticks = 0;
         bool parentFinished = false;
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
-        DateTimeOffset? finishedAt = null;
-        while (DateTimeOffset.UtcNow < deadline && (finishedAt is null || DateTimeOffset.UtcNow - finishedAt < TimeSpan.FromMilliseconds(400)))
+        while (DateTimeOffset.UtcNow < deadline)
         {
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
-            if (finishedAt is DateTimeOffset finish)
-                remaining = TimeSpan.FromMilliseconds(400) - (DateTimeOffset.UtcNow - finish);
             if (remaining <= TimeSpan.Zero)
                 break;
             ProtocolPacket? packet = await TryReadWorldPacketAsync(remaining, cancellationToken);
@@ -1685,7 +1800,6 @@ internal sealed partial class BotRunner
                 && parentServerId == PacketCodec.ParseSpellFinish(packet.Body))
             {
                 parentFinished = true;
-                finishedAt = DateTimeOffset.UtcNow;
             }
         }
         if (!parentFinished || ticks != expectedTicks)

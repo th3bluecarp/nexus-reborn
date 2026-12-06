@@ -1,0 +1,2845 @@
+{
+  "periodic_player_heals": [
+    {
+      "parent_spell4": 30791,
+      "parent_name": "Bastion",
+      "base_id": 17180,
+      "tier": 1,
+      "class_id": 3,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 60000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 56537,
+      "target_flags": 4,
+      "tick_ms": 1000,
+      "duration_ms": 10000,
+      "child_spell4": 30794,
+      "child_name": "Bastion",
+      "parent_effects": [
+        {
+          "id": 56537,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 10000,
+          "phase_flags": 1
+        },
+        {
+          "id": 56538,
+          "type": 10,
+          "tick_ms": 1000,
+          "duration_ms": 10000,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 32721,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 61828,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 32724,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 61828,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 61851,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37422,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 2,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79424,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37408,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79424,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79425,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37423,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 3,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79427,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37409,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79427,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79428,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37424,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 4,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79430,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37410,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79430,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79431,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37425,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 5,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79433,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37411,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79433,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79434,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37426,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 6,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79436,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37412,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79436,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79437,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37427,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 7,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79439,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37413,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79439,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79440,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37428,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 8,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79442,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37414,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79442,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79443,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37429,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 9,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79445,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37415,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79445,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79446,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37430,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 10,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79448,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37416,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79448,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79449,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37431,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 11,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79451,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37417,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79451,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79452,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37432,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 12,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79454,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37418,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79454,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79455,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37433,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 13,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79457,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37419,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79457,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79458,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37434,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 14,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79460,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37420,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79460,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79461,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37435,
+      "parent_name": "Behemoth",
+      "base_id": 18937,
+      "tier": 15,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 79463,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37421,
+      "child_name": "Behemoth",
+      "parent_effects": [
+        {
+          "id": 79463,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 79464,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37947,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 1,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80849,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80849,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37964,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 2,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80900,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80900,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37965,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 3,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80903,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80903,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37966,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 4,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80906,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80906,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37967,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 5,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80909,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80909,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37968,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 6,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80912,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80912,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37969,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 7,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80915,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80915,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37970,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 8,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80918,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80918,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37971,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 9,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80921,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80921,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37972,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 10,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80924,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80924,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37973,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 11,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80927,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80927,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37974,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 12,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80930,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80930,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37975,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 13,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80933,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80933,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37976,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 14,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80936,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80936,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 37977,
+      "parent_name": "Nano Shield Cloud",
+      "base_id": 22625,
+      "tier": 15,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 80939,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 37948,
+      "child_name": "Nano Shield Cloud",
+      "parent_effects": [
+        {
+          "id": 80939,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 38265,
+      "parent_name": "Healing Rain",
+      "base_id": 22849,
+      "tier": 1,
+      "class_id": 15,
+      "cast_method": 2,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 30,
+      "effect_id": 81826,
+      "target_flags": 1,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 38498,
+      "child_name": "Healing Rain",
+      "parent_effects": [
+        {
+          "id": 81826,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 39137,
+      "parent_name": "Rune of Magic",
+      "base_id": 23484,
+      "tier": 1,
+      "class_id": 16,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 15,
+      "effect_id": 87157,
+      "target_flags": 1,
+      "tick_ms": 15000,
+      "duration_ms": 0,
+      "child_spell4": 39622,
+      "child_name": "Rune of Magic",
+      "parent_effects": [
+        {
+          "id": 87157,
+          "type": 26,
+          "tick_ms": 15000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 39177,
+      "parent_name": "[TEST] Dislodge Essence",
+      "base_id": 23520,
+      "tier": 1,
+      "class_id": 3,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 999,
+      "effect_id": 85286,
+      "target_flags": 2,
+      "tick_ms": 2900,
+      "duration_ms": 6000,
+      "child_spell4": 39176,
+      "child_name": "[TEST] Dislodge Essence",
+      "parent_effects": [
+        {
+          "id": 85286,
+          "type": 26,
+          "tick_ms": 2900,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 85287,
+          "type": 8,
+          "tick_ms": 2900,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 40664,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 1,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 90623,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77058,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 90623,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200112,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 40886,
+      "parent_name": "[DEPRECATE] Hyperdrive",
+      "base_id": 25091,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 91344,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 0,
+      "child_spell4": 40889,
+      "child_name": "[DEPRECATE] Hyperdrive",
+      "parent_effects": [
+        {
+          "id": 91343,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 1
+        },
+        {
+          "id": 91344,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 41815,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 1,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 95164,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 42097,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 94076,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 95163,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 95164,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140098,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 43973,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 1,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171809,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 36822,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 100978,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171809,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 49802,
+      "parent_name": "Defense Grid",
+      "base_id": 18574,
+      "tier": 10,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 15000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 10,
+      "effect_id": 118216,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 49811,
+      "child_name": "Defense Grid",
+      "parent_effects": [
+        {
+          "id": 118216,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 1
+        },
+        {
+          "id": 118217,
+          "type": 1,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 1
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56112,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 2,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133928,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56120,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133926,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133927,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133928,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140171,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56113,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 3,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133931,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56121,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133929,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133930,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133931,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140172,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56114,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 4,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133934,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56122,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133932,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133933,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133934,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140173,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56115,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 5,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133937,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56123,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133935,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133936,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133937,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140174,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56116,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 6,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133940,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56124,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133938,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133939,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133940,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140175,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56117,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 7,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133943,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56125,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133941,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133942,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133943,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140176,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56118,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 8,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133946,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56126,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133944,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133945,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133946,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140177,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56119,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 9,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133949,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56127,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133947,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133948,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133949,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133970,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140178,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 56119,
+      "parent_name": "Disruptive Module",
+      "base_id": 26010,
+      "tier": 9,
+      "class_id": 2,
+      "cast_method": 0,
+      "cast_ms": 1250,
+      "cooldown_ms": 12000,
+      "global_cooldown": 0,
+      "spell_duration_ms": 0,
+      "range": 20,
+      "effect_id": 133970,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 6000,
+      "child_spell4": 56137,
+      "child_name": "Disruptive Module",
+      "parent_effects": [
+        {
+          "id": 133947,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133948,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133949,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 133970,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 6000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 140178,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 59179,
+      "parent_name": "Health Regeneration I",
+      "base_id": 38536,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 141855,
+      "target_flags": 1,
+      "tick_ms": 3000,
+      "duration_ms": 0,
+      "child_spell4": 60829,
+      "child_name": "Health Regen",
+      "parent_effects": [
+        {
+          "id": 141855,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 59180,
+      "parent_name": "Health Regeneration II",
+      "base_id": 38537,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 147474,
+      "target_flags": 1,
+      "tick_ms": 3000,
+      "duration_ms": 0,
+      "child_spell4": 60830,
+      "child_name": "Health Regen",
+      "parent_effects": [
+        {
+          "id": 147474,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 59181,
+      "parent_name": "Health Regeneration III",
+      "base_id": 38538,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 147475,
+      "target_flags": 1,
+      "tick_ms": 3000,
+      "duration_ms": 0,
+      "child_spell4": 60831,
+      "child_name": "Health Regen",
+      "parent_effects": [
+        {
+          "id": 147475,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 147936,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 59181,
+      "parent_name": "Health Regeneration III",
+      "base_id": 38538,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 147936,
+      "target_flags": 1,
+      "tick_ms": 3000,
+      "duration_ms": 0,
+      "child_spell4": 60940,
+      "child_name": "Cellular Regeneration",
+      "parent_effects": [
+        {
+          "id": 147475,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 147936,
+          "type": 26,
+          "tick_ms": 3000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 59394,
+      "parent_name": "Stealth Regen",
+      "base_id": 38695,
+      "tier": 1,
+      "class_id": 5,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 148092,
+      "target_flags": 1,
+      "tick_ms": 1000,
+      "duration_ms": 0,
+      "child_spell4": 60970,
+      "child_name": "Health Regen",
+      "parent_effects": [
+        {
+          "id": 148092,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60378,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 2,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145788,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77060,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145788,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200124,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60379,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 3,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145789,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77061,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145789,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200126,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60380,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 4,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145790,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77062,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145790,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200127,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60381,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 5,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145793,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77063,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145793,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 180023,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200128,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60382,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 6,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145795,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77064,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145795,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 180025,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200129,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60383,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 7,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145797,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77065,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145797,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 180026,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200130,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60384,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 8,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145799,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77066,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145799,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 180027,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200131,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60385,
+      "parent_name": "Rejuvenator",
+      "base_id": 24878,
+      "tier": 9,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 8000,
+      "range": 99,
+      "effect_id": 145801,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77067,
+      "child_name": "Rejuvenator",
+      "parent_effects": [
+        {
+          "id": 145801,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 180028,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 200132,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60461,
+      "parent_name": "Field Probes",
+      "base_id": 25601,
+      "tier": 9,
+      "class_id": 4,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 10000,
+      "range": 99,
+      "effect_id": 146023,
+      "target_flags": 4,
+      "tick_ms": 500,
+      "duration_ms": 0,
+      "child_spell4": 77076,
+      "child_name": "Field Probes",
+      "parent_effects": [
+        {
+          "id": 146023,
+          "type": 26,
+          "tick_ms": 500,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 175059,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 60901,
+      "parent_name": "Transfusion",
+      "base_id": 39187,
+      "tier": 1,
+      "class_id": 4,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 6,
+      "effect_id": 147771,
+      "target_flags": 1,
+      "tick_ms": 2000,
+      "duration_ms": 0,
+      "child_spell4": 77769,
+      "child_name": "Transfusion",
+      "parent_effects": [
+        {
+          "id": 147771,
+          "type": 26,
+          "tick_ms": 2000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 175356,
+          "type": 17,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61143,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 2,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171829,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61127,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148608,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171829,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61144,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 3,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171830,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61128,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148609,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171830,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61145,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 4,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171831,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61129,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148610,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171831,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61146,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 5,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171832,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61130,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 213177,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 148611,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171832,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61147,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 6,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171833,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61131,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148612,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 213191,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171833,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61148,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 7,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171834,
+      "target_flags": 2,
+      "tick_ms": 950,
+      "duration_ms": 0,
+      "child_spell4": 61132,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148613,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 213192,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171834,
+          "type": 26,
+          "tick_ms": 950,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61149,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 8,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171835,
+      "target_flags": 2,
+      "tick_ms": 1000,
+      "duration_ms": 0,
+      "child_spell4": 61133,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 213193,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 148614,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171835,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 61150,
+      "parent_name": "Pyrokinetic Flame",
+      "base_id": 28129,
+      "tier": 9,
+      "class_id": 3,
+      "cast_method": 10,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 6000,
+      "range": 999,
+      "effect_id": 171836,
+      "target_flags": 2,
+      "tick_ms": 1000,
+      "duration_ms": 0,
+      "child_spell4": 61134,
+      "child_name": "Pyrokinetic Flame",
+      "parent_effects": [
+        {
+          "id": 148615,
+          "type": 8,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 213194,
+          "type": 26,
+          "tick_ms": 0,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 160298,
+          "type": 11,
+          "tick_ms": 0,
+          "duration_ms": 4000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 160299,
+          "type": 11,
+          "tick_ms": 0,
+          "duration_ms": 4000,
+          "phase_flags": 4294967295
+        },
+        {
+          "id": 171836,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    },
+    {
+      "parent_spell4": 79967,
+      "parent_name": "Energy Banks",
+      "base_id": 55561,
+      "tier": 1,
+      "class_id": 1,
+      "cast_method": 0,
+      "cast_ms": 0,
+      "cooldown_ms": 0,
+      "global_cooldown": 3,
+      "spell_duration_ms": 0,
+      "range": 0,
+      "effect_id": 211142,
+      "target_flags": 2,
+      "tick_ms": 1000,
+      "duration_ms": 0,
+      "child_spell4": 80305,
+      "child_name": "Energy Banks",
+      "parent_effects": [
+        {
+          "id": 211142,
+          "type": 26,
+          "tick_ms": 1000,
+          "duration_ms": 0,
+          "phase_flags": 4294967295
+        }
+      ]
+    }
+  ],
+  "periodic_player_heal_count": 72,
+  "explicit_nonself_count": 4256,
+  "explicit_nonself_zero_max_range_count": 49,
+  "explicit_nonself_examples": [
+    {
+      "spell4": 134,
+      "name": "Shock Cantrip",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 140,
+      "name": "Plasma Shot",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 20,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 150,
+      "name": "Telekinetic Strike",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 161,
+      "name": "Empathic Heal",
+      "target_type": 1,
+      "target_flags": 9,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 163,
+      "name": "Energy Blast",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 5,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 183,
+      "name": "Clawing Darkness",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 5,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 186,
+      "name": "Darkfire",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 187,
+      "name": "Drain Heat",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 20,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 188,
+      "name": "Suffocate",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 189,
+      "name": "Circle of Shadow",
+      "target_type": 2,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 0,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 224,
+      "name": "Havoc Ray",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 5,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 261,
+      "name": "Drain Speed",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 20,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 264,
+      "name": "Reflection Darkfire",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 265,
+      "name": "Corruption",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 274,
+      "name": "Point Blank Shot",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 10,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 275,
+      "name": "Robo-Cannon",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 5,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 276,
+      "name": "Clobber",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 5,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 278,
+      "name": "Impose",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 10,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 284,
+      "name": "Mind Cleanse",
+      "target_type": 1,
+      "target_flags": 11,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 289,
+      "name": "Head Shot",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 20,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 398,
+      "name": "Sword Strike",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 8,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 405,
+      "name": "Mind Stab",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 416,
+      "name": "Engulf",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 418,
+      "name": "Drain Life",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    },
+    {
+      "spell4": 420,
+      "name": "Weaken",
+      "target_type": 1,
+      "target_flags": 16,
+      "min_range": 0,
+      "max_range": 30,
+      "vertical_range": -1
+    }
+  ]
+}

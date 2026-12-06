@@ -604,28 +604,15 @@ namespace NexusForever.Game.Spell
             // Add Caster Entity with the appropriate SpellEffectTargetFlags.
             executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.Caster, Caster);
 
-            // Self mechanics and an absent/invisible/invalid id keep the historical caster target. A client may
-            // retain a hostile selection while using an innate, dash or self buff; that selection must not turn a
-            // self-only ExplicitTarget effect into an attack on the selected unit.
+            // A root/client cast with Self mechanics and any cast without a target keep the historical caster
+            // target. Proxy children are different: their parent deliberately supplies the effect target as
+            // PrimaryTargetId, and many internal child rows use Self mechanics with ExplicitTarget-only effects.
+            // Redirecting those children to the caster breaks periodic damage, buffs and movement safety effects.
+            // A client may retain a hostile selection while using an innate, dash or self buff; only that root cast
+            // must be protected from turning a self-only ExplicitTarget effect into an attack on the selection.
             IUnitEntity explicitTarget = ResolveExplicitTarget();
             if (explicitTarget != null)
-            {
                 executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ExplicitTarget, explicitTarget);
-
-                // The final client sends a friendly unit id even for Medic cone/telegraph heals. Retain that
-                // convenience only for a genuinely friendly target inside the ordinary acquisition range and every
-                // telegraph. Neutral creatures and a selected enemy are not alternate heal targets.
-                if (explicitTarget != Caster
-                    && IsFriendlyHealTarget(explicitTarget)
-                    && Parameters.SpellInfo.Effects.Any(effect =>
-                        effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ImplicitTarget)
-                        && EffectTreeContainsHeal(effect, [])))
-                {
-                    InitialiseTelegraphs();
-                    if (IsInExplicitHealArea(explicitTarget))
-                        executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, explicitTarget);
-                }
-            }
 
             // TODO: this might not be entirely correct, research this more...
             if (Parameters.SpellInfo.BaseInfo.TargetMechanics.TargetType
@@ -662,11 +649,15 @@ namespace NexusForever.Game.Spell
         private IUnitEntity ResolveExplicitTarget()
         {
             Spell4TargetMechanicsEntry mechanics = Parameters.SpellInfo.BaseInfo.TargetMechanics;
-            if (mechanics.TargetType == SpellTargetMechanicType.Self || Parameters.PrimaryTargetId == 0u)
+            if ((mechanics.TargetType == SpellTargetMechanicType.Self && !Parameters.IsProxy)
+                || Parameters.PrimaryTargetId == 0u)
                 return Caster;
 
             if (Caster.GetVisible<IGridEntity>(Parameters.PrimaryTargetId) is not IUnitEntity target)
                 return Caster;
+
+            if (!IsExplicitTargetInRange(target))
+                return null;
 
             // Generic quest activation is intentionally aimed at neutral units/objects. Its client table mechanic
             // says Player + Friendly even though spells such as 1817 (Activate) and 34512 (Activate + Busy) must keep
@@ -698,58 +689,24 @@ namespace NexusForever.Game.Spell
             return target;
         }
 
-        private bool IsFriendlyHealTarget(IUnitEntity target)
-            => target.IsAlive && Caster.GetDispositionTo(target.Faction1) == Disposition.Friendly;
-
-        private bool IsInExplicitHealArea(IUnitEntity target)
+        private bool IsExplicitTargetInRange(IUnitEntity target)
         {
-            float maxRange = Parameters.SpellInfo.Entry.TargetMaxRange;
-            if (maxRange > 0f
-                && Vector3.Distance(Caster.Position, target.Position) > maxRange + Caster.HitRadius * 0.5f + target.HitRadius * 0.5f)
-                return false;
-
-            if (telegraphs.Count > 0 && telegraphs.Any(telegraph => !telegraph.InsideTelegraph(target.Position, target.HitRadius)))
-                return false;
-
-            // A zero-range spell with no telegraph has no evidence that a different unit is reachable.
-            return maxRange > 0f || telegraphs.Count > 0;
-        }
-
-        private static bool EffectTreeContainsHeal(Spell4EffectsEntry effect, HashSet<uint> visited)
-        {
-            if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
+            if (target == Caster)
                 return true;
 
-            uint[] proxySpellIds = effect.EffectType switch
-            {
-                SpellEffectType.Proxy => effect.TickTime > 0u ? [effect.DataBits01] : [effect.DataBits00],
-                SpellEffectType.ProxyLinearAE => [effect.DataBits00],
-                SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
-                    [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
-                _ => []
-            };
-            ISpellInfoManager spellInfoManager = LegacyServiceProvider.Provider.GetService<ISpellInfoManager>();
-            uint[] executable = proxySpellIds.Where(id => id != 0u).ToArray();
-            if (effect.EffectType == SpellEffectType.ProxyRandomExclusive)
-            {
-                if (executable.Length == 0)
-                    return false;
-                return executable.All(spell4Id =>
-                {
-                    var branchVisited = new HashSet<uint>(visited);
-                    if (!branchVisited.Add(spell4Id))
-                        return false;
-                    ISpellInfo child = spellInfoManager.GetSpellInfo(spell4Id);
-                    return child?.Effects.Any(childEffect => EffectTreeContainsHeal(childEffect, branchVisited)) == true;
-                });
-            }
-            foreach (uint spell4Id in executable.Where(visited.Add))
-            {
-                ISpellInfo child = spellInfoManager.GetSpellInfo(spell4Id);
-                if (child?.Effects.Any(childEffect => EffectTreeContainsHeal(childEffect, visited)) == true)
-                    return true;
-            }
-            return false;
+            Vector3 delta = target.Position - Caster.Position;
+            float distance = delta.Length();
+            float radiusAllowance = Caster.HitRadius * 0.5f + target.HitRadius * 0.5f;
+            float maxRange = Parameters.SpellInfo.Entry.TargetMaxRange;
+            if (maxRange > 0f && distance > maxRange + radiusAllowance)
+                return false;
+
+            float minRange = Parameters.SpellInfo.Entry.TargetMinRange;
+            if (minRange > 0f && distance + radiusAllowance < minRange)
+                return false;
+
+            float verticalRange = Parameters.SpellInfo.Entry.TargetVerticalRange;
+            return verticalRange <= 0f || MathF.Abs(delta.Y) <= verticalRange + radiusAllowance;
         }
 
         private void ExecuteEffects(ISpellExecutionContext executionContext)
