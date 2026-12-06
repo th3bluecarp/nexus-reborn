@@ -1,4 +1,5 @@
-﻿using NexusForever.Database.Group;
+﻿using System.Collections.Concurrent;
+using NexusForever.Database.Group;
 using NexusForever.Game.Static.Entity;
 using NexusForever.Network.Internal.Message.Player;
 using NexusForever.Server.GroupServer.Character;
@@ -8,6 +9,8 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
 {
     public class PlayerStatUpdatedHandler : IHandleMessages<PlayerStatUpdatedMessage>
     {
+        private static readonly ConcurrentDictionary<Identity, SemaphoreSlim> statUpdateLocks = [];
+
         #region Dependency Injection
 
         private readonly GroupContext _groupContext;
@@ -28,13 +31,25 @@ namespace NexusForever.Server.GroupServer.Network.Internal.Handler.Player
             if (!IsStatValid(message.Stat))
                 return;
 
-            var character = await _characterManager.GetCharacterRemoteAsync(message.Identity.ToGroupIdentity());
-            if (character == null)
-                return;
+            Identity identity = message.Identity.ToGroupIdentity();
+            SemaphoreSlim statUpdateLock = statUpdateLocks.GetOrAdd(identity, _ => new SemaphoreSlim(1, 1));
+            await statUpdateLock.WaitAsync();
+            try
+            {
+                // Login publishes several stat changes concurrently. Scoped handlers can otherwise all
+                // materialise the same new replica before its stat rows exist and race to insert one key.
+                var character = await _characterManager.GetCharacterRemoteAsync(identity);
+                if (character == null)
+                    return;
 
-            character.SetStat(message.Stat, message.Value);
+                character.SetStat(message.Stat, message.Value);
 
-            await _groupContext.SaveChangesAsync();
+                await _groupContext.SaveChangesAsync();
+            }
+            finally
+            {
+                statUpdateLock.Release();
+            }
         }
 
         private static bool IsStatValid(Stat stat)
