@@ -53,6 +53,11 @@ namespace NexusForever.Game.Abstract.Spell
         /// </summary>
         void Finish();
 
+        /// <summary>
+        /// Register one periodic proxy schedule for an effect/target pair during this spell cast.
+        /// </summary>
+        bool TryRegisterPeriodicProxy(uint effectId, uint targetGuid);
+
         bool IsMovingInterrupted();
 
         SpellInit BuildSpellInit();

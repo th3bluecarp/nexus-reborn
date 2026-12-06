@@ -2103,6 +2103,11 @@ internal sealed partial class BotRunner
                         && chat.Text.Trim().Equals("party-role:tank", StringComparison.OrdinalIgnoreCase))
                     {
                         partyTankCharacterId = chat.From.CharacterId;
+                        if (partyTankCharacterId == 0ul)
+                            partyTankCharacterId = partyMembers.Values.FirstOrDefault(member =>
+                                string.Equals(member.Name, chat.FromName, StringComparison.OrdinalIgnoreCase))?.Identity.CharacterId
+                                ?? entities.FindPlayer(chat.FromName)?.CharacterId
+                                ?? 0ul;
                         log.Info($"tank proof identity: {chat.FromName}, character {partyTankCharacterId}");
                     }
                     break;

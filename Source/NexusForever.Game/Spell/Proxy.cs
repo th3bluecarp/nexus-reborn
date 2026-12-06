@@ -81,6 +81,12 @@ namespace NexusForever.Game.Spell
 
             if (Data.Entry.TickTime > 0)
             {
+                // A channeled spell executes its effect tree at the initial delay and on every channel pulse. The
+                // Proxy row describes one periodic timeline for this cast/target, not a fresh full timeline per
+                // pulse; duplicating it keeps the parent alive and multiplies the intended tick count.
+                if (!ParentSpell.TryRegisterPeriodicProxy(Data.Entry.Id, Target.Guid))
+                    return;
+
                 double tickTime = Data.Entry.TickTime;
                 // DurationTime is the proxy effect's own lifetime. Some rows leave it at zero and put the
                 // lifetime on their parent Spell4 instead (for example Water Twister: ChannelMaxTime 8000,

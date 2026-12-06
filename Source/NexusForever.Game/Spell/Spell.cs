@@ -72,6 +72,7 @@ namespace NexusForever.Game.Spell
         private readonly UpdateTimer persistCheck = new(TimeSpan.FromMilliseconds(100));
 
         private readonly Dictionary<Spell4EffectsEntry, UpdateTimer> delayedEffects = [];
+        private readonly HashSet<(uint EffectId, uint TargetGuid)> periodicProxySchedules = [];
         private bool questCreditGiven;
 
         private IScriptCollection scriptCollection;
@@ -861,6 +862,9 @@ namespace NexusForever.Game.Spell
 
             log.LogTrace($"Spell {Parameters.SpellInfo.Entry.Id} is finishing.");
         }
+
+        public bool TryRegisterPeriodicProxy(uint effectId, uint targetGuid)
+            => periodicProxySchedules.Add((effectId, targetGuid));
 
         private bool PassEntityChecks()
         {
