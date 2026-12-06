@@ -2085,8 +2085,8 @@ internal sealed partial class BotRunner
                                 break;
                             case "tank-proof-all-hold" when chatCompanion.Role is CompanionRole.Tank or CompanionRole.Healer:
                                 partyCombatHolding = true;
-                                partyHolding = true;
-                                log.Info($"tank/heal proof: {chatCompanion.Role.ToString().ToLowerInvariant()} holding combat until explicitly released");
+                                partyHolding = false;
+                                log.Info($"tank/heal proof: {chatCompanion.Role.ToString().ToLowerInvariant()} holding combat but continuing to follow until explicitly released");
                                 break;
                             case "tank-proof-tank-release" when chatCompanion.Role == CompanionRole.Tank:
                                 partyCombatHolding = false;
