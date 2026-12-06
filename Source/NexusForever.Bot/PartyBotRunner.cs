@@ -735,17 +735,21 @@ internal sealed partial class BotRunner
         if (length <= 0.001f)
             return;
         Vector3 direction = delta / length;
-        float actualSpeed = length / lastPartyMovementSeconds;
+        float measuredSpeed = length / lastPartyMovementSeconds;
+        // A real locomotion packet reports the commanded run speed, not the shorter chord through a curved
+        // path segment. Never under-report the velocity observers use for interpolation; retain the measured
+        // displacement speed when a delayed tick legitimately catches up faster than the requested pace.
+        float reportedSpeed = MathF.Max(speed, measuredSpeed);
         partyMovementRotation = RotationFor(direction);
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
-            PacketCodec.ClientPlayerMovement(next, direction * actualSpeed, direction, partyMovementRotation,
+            PacketCodec.ClientPlayerMovement(next, direction * reportedSpeed, direction, partyMovementRotation,
                 StateFlags.Velocity | StateFlags.Move | StateFlags.Unknown100), cancellationToken);
         lastPosition = next;
         partyMovementActive = true;
         if (DateTimeOffset.UtcNow >= nextPartyMovementLog)
         {
             log.Debug(FormattableString.Invariant(
-                $"party move: own=({next.X:0.00},{next.Y:0.00},{next.Z:0.00}) speed={actualSpeed:0.0} heading={partyMovementRotation.X:0.000} trail={leaderTrail.Count} leader-distance={leaderDistance:0.0}"));
+                $"party move: own=({next.X:0.00},{next.Y:0.00},{next.Z:0.00}) speed={reportedSpeed:0.0} measured-speed={measuredSpeed:0.0} heading={partyMovementRotation.X:0.000} trail={leaderTrail.Count} leader-distance={leaderDistance:0.0}"));
             nextPartyMovementLog = DateTimeOffset.UtcNow.AddSeconds(1);
         }
     }
