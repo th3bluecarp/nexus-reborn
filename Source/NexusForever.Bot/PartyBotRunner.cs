@@ -808,13 +808,25 @@ internal sealed partial class BotRunner
     private async Task StopPartyMovementAsync(CancellationToken cancellationToken, Vector3? facing = null)
     {
         if (!partyMovementActive)
+        {
+            ResetPartyProgressWatchdog();
             return;
+        }
         partyMovementRotation = facing ?? partyMovementRotation;
         await RequireWorld().SendEncryptedAsync(GameMessageOpcode.ClientEntityCommand,
             PacketCodec.ClientPlayerMovement(lastPosition, Vector3.Zero, Vector3.Zero, partyMovementRotation, StateFlags.None), cancellationToken);
         partyMovementActive = false;
         lastPartyMovementTick = DateTimeOffset.MinValue;
         lastPartyMovementSeconds = (float)PartyMovementInterval.TotalSeconds;
+        ResetPartyProgressWatchdog();
+    }
+
+    private void ResetPartyProgressWatchdog()
+    {
+        partyUnableToProgressSince = null;
+        partyAuthoritativeOwnPosition = lastPosition;
+        partyAuthoritativeOwnPositionAt = DateTimeOffset.UtcNow;
+        partyMovementSentSinceAuthoritativePosition = false;
     }
 
     private static Vector3 RotationFor(Vector3 direction)
@@ -977,6 +989,7 @@ internal sealed partial class BotRunner
         partyMovementActive = false;
         lastPartyMovementTick = DateTimeOffset.MinValue;
         lastPartyMovementSeconds = (float)PartyMovementInterval.TotalSeconds;
+        ResetPartyProgressWatchdog();
     }
 
     private (ulong CharacterId, uint UnitGuid)? FindWeakestInjuredMember()
