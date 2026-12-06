@@ -862,7 +862,7 @@ internal sealed partial class BotRunner
         uint[] ordered = current.Concat(partyKnownSpellBases.Order())
             .Distinct()
             .ToArray();
-        uint[] heals = ordered.Where(partyRoleSpellBases.Contains).Take(3).ToArray();
+        uint[] heals = ordered.Where(partyRoleSpellBases.Contains).Take(8).ToArray();
         uint[] taunts = ordered.Where(data.IsTauntSpellBase).Take(2).ToArray();
         uint[] attacks = ordered.Where(id => !data.IsHealingSpellBase(id) && !data.IsTauntSpellBase(id)).ToArray();
         uint[] wanted = role switch
