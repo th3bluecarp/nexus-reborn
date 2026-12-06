@@ -84,7 +84,8 @@ namespace NexusForever.Game.Spell
                 double tickTime = Data.Entry.TickTime;
                 if (Data.Entry.DurationTime > 0)
                 {
-                    for (int i = 1; i >= Data.Entry.DurationTime / tickTime; i++)
+                    int executions = (int)(Data.Entry.DurationTime / tickTime);
+                    for (int i = 1; i <= executions; i++)
                     {
                         events.EnqueueEvent(new SpellEvent(tickTime * i / 1000d, () =>
                         {
@@ -93,7 +94,7 @@ namespace NexusForever.Game.Spell
                     }
                 }
                 else
-                    events.EnqueueEvent(TickingEvent(tickTime, () =>
+                    events.EnqueueEvent(TickingEvent(events, tickTime, () =>
                     {
                         caster.CastSpell(Data.PeriodicSpellId, proxyParameters);
                     }));
@@ -102,12 +103,12 @@ namespace NexusForever.Game.Spell
                 caster.CastSpell(Data.SpellId, proxyParameters);
         }
 
-        private SpellEvent TickingEvent(double tickTime, Action action)
+        private SpellEvent TickingEvent(ISpellEventManager events, double tickTime, Action action)
         {
             return new SpellEvent(tickTime / 1000d, () =>
             {
                 action.Invoke();
-                TickingEvent(tickTime, action);
+                events.EnqueueEvent(TickingEvent(events, tickTime, action));
             });
         }
     }

@@ -6,6 +6,7 @@ using NexusForever.Game.Abstract;
 using NexusForever.Game.Abstract.Entity;
 using NexusForever.Game.Abstract.Spell;
 using NexusForever.Game.Abstract.Spell.Event;
+using NexusForever.Game.Abstract.Spell.Info;
 using NexusForever.Game.Abstract.Spell.Target;
 using NexusForever.Game.Abstract.Spell.Target.Implicit;
 using NexusForever.Game.Abstract.Spell.Target.Implicit.Filter;
@@ -600,8 +601,8 @@ namespace NexusForever.Game.Spell
                     // The final client sends a friendly unit id even for Medic cone/telegraph heals. This server did not
                     // retain that id before this cast, so allow those healing effects to resolve on the named ally too.
                     if (!Caster.CanAttack(unitEntity) && Parameters.SpellInfo.Effects.Any(effect =>
-                        (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
-                        && effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ImplicitTarget)))
+                        effect.TargetFlags.HasFlag(SpellEffectTargetFlags.ImplicitTarget)
+                        && EffectTreeContainsHeal(effect, [])))
                         executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, unitEntity);
                 }
             }
@@ -638,6 +639,29 @@ namespace NexusForever.Game.Spell
             foreach (ISpellTargetImplicit implicitTarget in implicitTargets)
                 if (implicitTarget.Result == null)
                     executionContext.TargetCollection.AddTarget(SpellEffectTargetFlags.ImplicitTarget, implicitTarget.Entity);
+        }
+
+        private static bool EffectTreeContainsHeal(Spell4EffectsEntry effect, HashSet<uint> visited)
+        {
+            if (effect.EffectType is SpellEffectType.Heal or SpellEffectType.HealShields)
+                return true;
+
+            IEnumerable<uint> proxySpellIds = effect.EffectType switch
+            {
+                SpellEffectType.Proxy => [effect.DataBits00, effect.DataBits01],
+                SpellEffectType.ProxyLinearAE => [effect.DataBits00],
+                SpellEffectType.ProxyChannelVariableTime or SpellEffectType.ProxyRandomExclusive =>
+                    [effect.DataBits00, effect.DataBits02, effect.DataBits04, effect.DataBits06, effect.DataBits08],
+                _ => []
+            };
+            ISpellInfoManager spellInfoManager = LegacyServiceProvider.Provider.GetService<ISpellInfoManager>();
+            foreach (uint spell4Id in proxySpellIds.Where(id => id != 0u && visited.Add(id)))
+            {
+                ISpellInfo child = spellInfoManager.GetSpellInfo(spell4Id);
+                if (child?.Effects.Any(childEffect => EffectTreeContainsHeal(childEffect, visited)) == true)
+                    return true;
+            }
+            return false;
         }
 
         private void ExecuteEffects(ISpellExecutionContext executionContext)

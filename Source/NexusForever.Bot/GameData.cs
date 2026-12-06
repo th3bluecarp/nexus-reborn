@@ -2045,7 +2045,7 @@ internal sealed class BotGameData
             .Where(entry => entry is not null)
             .Select(entry => entry!)
             .Where(entry => healing
-                ? IsHealingSpellBase(entry.Spell4BaseIdBaseSpell)
+                ? SpellHasHealingEffect(entry.Id, [])
                 : IsTauntSpellBase(entry.Spell4BaseIdBaseSpell))
             .Select(entry => (entry.Id, entry.Spell4BaseIdBaseSpell))
             .Distinct()
