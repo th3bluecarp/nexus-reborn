@@ -474,8 +474,8 @@ internal sealed partial class BotRunner
             || Vector3.Distance(next, trailDestination.Position) + 0.05f < destinationDistance;
         DateTimeOffset now = DateTimeOffset.UtcNow;
         // Outgoing points cannot prove progress: a refused/corrected move can predict progress on every
-        // tick while the entity remains at the same server position. The one-second group position relay
-        // below clears this timer only after observing accepted movement toward the trail.
+        // tick while the entity remains at the same server position. The server echoes accepted movement
+        // to headless bots, and that authoritative entity command alone clears this timer.
         if (!progressed)
             partyUnableToProgressSince ??= now;
         if (partyMovementActive
@@ -1771,8 +1771,6 @@ internal sealed partial class BotRunner
                     {
                         partyPositions[position.Identity.CharacterId] = position;
                         partyPositionReceivedAt[position.Identity.CharacterId] = DateTimeOffset.UtcNow;
-                        if (position.Identity.CharacterId == characterId)
-                            ObservePartyOwnAuthoritativePosition(position.Position);
                     }
                     break;
                 case GameMessageOpcode.ServerGroupMemberStatUpdate:

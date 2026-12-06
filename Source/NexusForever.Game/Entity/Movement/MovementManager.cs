@@ -271,8 +271,12 @@ namespace NexusForever.Game.Entity.Movement
             if (!IsDirty)
                 return;
 
-            // only send commands to self if server controlled
-            Owner.EnqueueToVisible(BuildNetworkEntityCommands(), ServerControl);
+            // A normal client predicts its own accepted commands, so retail does not echo them to the
+            // controlling session. Headless bots need the accepted server position to distinguish real
+            // progress from a refused/corrected outgoing prediction for their follower watchdog.
+            bool includeOwner = ServerControl
+                || Owner is IPlayer player && player.Name.StartsWith("Bot ", StringComparison.Ordinal);
+            Owner.EnqueueToVisible(BuildNetworkEntityCommands(), includeOwner);
 
             IsDirty                    = false;
             timeCommandGroup.TimeReset = false;
