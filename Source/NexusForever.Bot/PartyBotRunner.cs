@@ -41,6 +41,7 @@ internal sealed partial class BotRunner
     private int partySlotCursor;
     private uint? partyLeaderTarget;
     private (ulong Target, uint Amount, uint SpellId)? partyLastHeal;
+    private ulong partyExpectedHealTarget;
     private SpellCastStart? partyLastOwnSpellStart;
     private SpellCastResult? partyLastCastResult;
     private uint? partyActiveCastServerId;
@@ -991,6 +992,7 @@ internal sealed partial class BotRunner
             return;
         ushort slot = preferTaunt ? slots[0] : slots[partySlotCursor++ % slots.Length];
         partyLastHeal = null;
+        partyExpectedHealTarget = healing ? healingCharacterId : 0ul;
         partyLastOwnSpellStart = null;
         partyLastCastResult = null;
         uint unique = spellCastId++;
@@ -1897,7 +1899,12 @@ internal sealed partial class BotRunner
             if (cast.CasterId == playerGuid
                 && (result.DamageType is DamageType.Heal or DamageType.HealShields)
                 && targetInGroup && result.Amount > 0u)
-                partyLastHeal = (targetCharacter, result.Amount, cast.Spell4Id);
+            {
+                // Group heals can report several targets. Preserve the requested ally once observed instead of
+                // letting a later splash result overwrite it and falsely trigger the damage-fallback backoff.
+                if (partyLastHeal is null || targetCharacter == partyExpectedHealTarget)
+                    partyLastHeal = (targetCharacter, result.Amount, cast.Spell4Id);
+            }
             if (!partyHealProofLogged
                 && partyMode is LeaderStandinOptions
                 && targetCharacter == characterId
